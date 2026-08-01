@@ -20,6 +20,35 @@
 
 ---
 
+<p align="center">
+  <img src="./assets/install.svg" alt="npx figma-unlimited-mcp install" width="100%">
+</p>
+
+```bash
+npx figma-unlimited-mcp install
+```
+
+<p align="center">
+  <sub>Then, in the Figma desktop app: <b>Plugins → Development → Import plugin from manifest…</b><br>
+  and pick the file it just opened for you. Once, ever.</sub>
+</p>
+
+---
+
+## This is what happens next
+
+<p align="center">
+  <img src="./assets/demo.gif" alt="Typing 'use figma unlim run demo' into Claude Code; a full architecture board builds itself in FigJam" width="900">
+</p>
+
+<p align="center">
+  <sub>Real time, nothing cut. Four words typed into Claude Code — <code>use figma unlim run demo</code> —<br>
+  and 196 nodes land on the board in 0.7 seconds.
+  <a href="./assets/demo.mp4">Full-quality video</a>.</sub>
+</p>
+
+---
+
 ## The problem
 
 Figma's official MCP server is rate limited by plan and seat:
@@ -45,17 +74,15 @@ It is not a way around a paywall. A plugin can only ever do what you, the signed
 
 ## Quick start
 
-```bash
-npx figma-unlimited-mcp install
-```
-
-That registers the server with Claude Code, prints the config for every other MCP client, and reveals the plugin manifest in Finder. Then, in the **Figma desktop app**:
+`npx figma-unlimited-mcp install` registers the server with Claude Code, prints the config block for every other MCP client, and reveals the plugin manifest in Finder. Then, in the **Figma desktop app**:
 
 1. Open a FigJam board
 2. **Plugins → Development → Import plugin from manifest…** and pick the file it showed you
 3. Run **Plugins → Development → Figma Unlimited MCP**, leave the window open
 
 That is the whole setup, and step 2 only ever happens once. Importing a plugin is a GUI action — Figma ships no CLI for it, so no installer can do it for you.
+
+Prefer to wire it up by hand? `--print` shows every step without changing anything.
 
 <p align="center">
   <img src="./assets/panel.png" alt="The plugin panel, idle and connected" width="720">
@@ -65,19 +92,15 @@ That is the whole setup, and step 2 only ever happens once. Importing a plugin i
 
 ## See it work
 
-Ask your agent:
-
-> use figma-unlimited, run the demo
-
-One call to `create_demo_board` builds a full architecture review — a system diagram, a request lifecycle, an incident runbook, a service catalog, config snippets, review notes and a legend.
-
-**196 nodes in 0.7 seconds.**
+Ask your agent for the demo and it calls `create_demo_board` once — a system architecture diagram, a request lifecycle, an incident runbook, a service catalog, config snippets, eighteen review notes and a legend:
 
 <p align="center">
   <img src="./assets/demo-board.png" alt="The demo board: six panels of diagrams, tables, code and sticky notes" width="900">
 </p>
 
 Say *"clean up the demo"* to remove it. Everything it creates is tagged, so nothing else on the board is touched.
+
+It doubles as a check that a fresh install works end to end.
 
 ---
 
