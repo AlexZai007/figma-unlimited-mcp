@@ -11,6 +11,7 @@
 
 <p align="center">
   <b><a href="#quick-start">Quick start</a></b> ·
+  <b><a href="./docs/INSTALL.md">Full install guide</a></b> ·
   <b><a href="#see-it-work">See it work</a></b> ·
   <b><a href="./docs/TOOLS.md">Tools</a></b> ·
   <b><a href="./docs/ARCHITECTURE.md">Architecture</a></b> ·
@@ -29,7 +30,7 @@ npx figma-unlimited-mcp install
 
 <p align="center">
   <sub>Then, in the Figma desktop app: <b>Plugins → Development → Import plugin from manifest…</b><br>
-  and pick the file it just opened for you. Once, ever.</sub>
+  and pick the file it just opened for you. Once, ever. &nbsp;·&nbsp; <a href="./docs/INSTALL.md">Step-by-step guide</a></sub>
 </p>
 
 ---
@@ -86,6 +87,8 @@ Then, in the **Figma desktop app**:
 That is the whole setup, and step 2 only ever happens once. Importing a plugin is a GUI action — Figma ships no CLI for it, so no installer can do it for you.
 
 Prefer to wire it up by hand? `--print` shows every step without changing anything.
+
+Using Claude Desktop, Cursor, VS Code or Windsurf — or something did not work? **[docs/INSTALL.md](./docs/INSTALL.md)** has the config path for each client, the verification checklist, and what to do when the panel stays on *Waiting for agent*.
 
 <p align="center">
   <img src="./assets/panel.png" alt="The plugin panel, idle and connected" width="720">

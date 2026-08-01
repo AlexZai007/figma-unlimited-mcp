@@ -23,6 +23,9 @@ Everything else you can do.
 
 ## Install
 
+The full guide, including the config path for every client, is
+[docs/INSTALL.md](./docs/INSTALL.md). The short version:
+
 ### Step 1 — run the installer
 
 ```bash
