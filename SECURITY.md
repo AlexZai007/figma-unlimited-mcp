@@ -4,7 +4,7 @@
 
 This tool runs entirely on your machine. It has no cloud component, sends no telemetry, and makes no outbound requests.
 
-The bridge binds to `127.0.0.1` and the plugin's `networkAccess` allowlist contains only loopback addresses, so Figma itself blocks the plugin from reaching anywhere else.
+The bridge binds to loopback only — `127.0.0.1` and `::1`, never a routable interface — and the plugin's `networkAccess` allowlist contains nothing but `ws://localhost:3055`, so Figma itself blocks the plugin from reaching anywhere else.
 
 ## What the bridge exposes
 

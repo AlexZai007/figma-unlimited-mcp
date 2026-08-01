@@ -14,6 +14,22 @@ curl -s http://127.0.0.1:3055/health
 
 ---
 
+## `Manifest error: Invalid value for allowedDomains … must be a valid URL`
+
+Figma refuses to load the plugin because `networkAccess.allowedDomains` contains an IP literal such as `ws://127.0.0.1:3055`. Its validator only accepts hostnames.
+
+Use the hostname form:
+
+```json
+"allowedDomains": ["ws://localhost:3055"]
+```
+
+The bridge listens on both `127.0.0.1` and `::1`, so it does not matter which family `localhost` resolves to.
+
+Shipped manifests are already correct, and `npm run build` fails if an IP literal creeps back in. If you hit this, you are running an edited or outdated manifest — rebuild and re-import it.
+
+---
+
 ## The plugin never connects
 
 **Is this the desktop app?** Locally developed plugins load their manifest from disk. The browser build cannot do that, and will not show the plugin at all.
@@ -22,7 +38,7 @@ curl -s http://127.0.0.1:3055/health
 
 **Is the MCP server actually running?** MCP clients start servers lazily — some only on the first tool call. Check `/health`, and check your client's MCP log.
 
-**Port mismatch.** `plugin/manifest.json` allowlists `ws://127.0.0.1:3055`. Figma blocks any outbound connection not on that list, silently. If you started the server with `--port` set to anything else, the plugin cannot reach it. Either drop the flag or edit the manifest and rebuild.
+**Port mismatch.** `plugin/manifest.json` allowlists `ws://localhost:3055`. Figma blocks any outbound connection not on that list, silently. If you started the server with `--port` set to anything else, the plugin cannot reach it. Either drop the flag or edit the manifest and rebuild.
 
 **Something else on 3055.** The server exits with a clear message. Find the other process:
 

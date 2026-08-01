@@ -8,13 +8,8 @@
   "capabilities": [],
   "enableProposedApi": false,
   "networkAccess": {
-    "allowedDomains": ["ws://127.0.0.1:3055", "ws://localhost:3055"],
+    "allowedDomains": ["ws://localhost:3055"],
     "reasoning": "Connects to the figma-unlimited-mcp bridge running on your own machine so your AI assistant can read and edit this board. Nothing is sent off the device.",
-    "devAllowedDomains": [
-      "ws://127.0.0.1:3055",
-      "ws://localhost:3055",
-      "http://127.0.0.1:3055",
-      "http://localhost:3055"
-    ]
+    "devAllowedDomains": ["ws://localhost:3055", "http://localhost:3055"]
   }
 }

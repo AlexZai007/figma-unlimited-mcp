@@ -9,8 +9,18 @@
 /** Default port for the local bridge. Must match `plugin/manifest.json`. */
 export const DEFAULT_PORT = 3055;
 
-/** Default host. Loopback only — the bridge is never exposed to the network. */
-export const DEFAULT_HOST = "127.0.0.1";
+/**
+ * Loopback addresses the bridge binds to by default.
+ *
+ * Figma's manifest validator rejects IP literals in `networkAccess`, so the
+ * plugin must connect to `ws://localhost:<port>`. Chromium resolves `localhost`
+ * to either family, so we listen on both and let it pick. Binding `::1` is
+ * best-effort: plenty of machines have IPv6 switched off.
+ */
+export const DEFAULT_HOSTS = ["127.0.0.1", "::1"] as const;
+
+/** Primary loopback address, used in help text and health-check URLs. */
+export const DEFAULT_HOST = DEFAULT_HOSTS[0];
 
 /** Protocol version. Bumped on breaking changes; mismatches are reported. */
 export const PROTOCOL_VERSION = 1;

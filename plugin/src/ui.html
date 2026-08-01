@@ -182,7 +182,10 @@
 
   var PROTOCOL_VERSION = __PROTOCOL_VERSION__;
   var PLUGIN_VERSION = "__PLUGIN_VERSION__";
-  var BRIDGE_URL = "ws://127.0.0.1:__BRIDGE_PORT__/bridge";
+  // Must be spelled "localhost", not 127.0.0.1: Figma's manifest validator
+  // rejects IP literals in networkAccess, so only this hostname is allowlisted.
+  // The bridge listens on both IPv4 and IPv6 loopback so either resolution works.
+  var BRIDGE_URL = "ws://localhost:__BRIDGE_PORT__/bridge";
 
   var MAX_LOG_LINES = 200;
   var RECONNECT_MIN_MS = 1000;

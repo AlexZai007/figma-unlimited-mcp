@@ -6,6 +6,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+
+- Figma refused to load the plugin with `Manifest error: Invalid value for allowedDomains. 'ws://127.0.0.1:3055' must be a valid URL.` — its validator rejects IP literals in `networkAccess`. The allowlist and the UI now use `ws://localhost:3055`, and `npm run build` fails if an IP literal returns.
+- The bridge now binds both `127.0.0.1` and `::1`, sharing one WebSocket server, so it does not matter which family Chromium resolves `localhost` to. Binding `::1` is best effort; startup fails only if every address fails.
+
 ### Roadmap
 
 - Figma Design support (frames, auto layout, components, variables).

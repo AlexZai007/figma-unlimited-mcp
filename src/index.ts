@@ -16,14 +16,14 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 
 import { Bridge } from "./bridge.js";
 import { log } from "./logger.js";
-import { DEFAULT_HOST, DEFAULT_PORT } from "./protocol.js";
+import { DEFAULT_HOST, DEFAULT_HOSTS, DEFAULT_PORT } from "./protocol.js";
 import { registerAllTools } from "./tools/index.js";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const PACKAGE_ROOT = resolve(HERE, "..");
 
 interface CliOptions {
-  host: string;
+  hosts: readonly string[];
   port: number;
   token?: string;
 }
@@ -49,7 +49,8 @@ Usage
 
 Options
   --port <number>    Bridge port (default ${DEFAULT_PORT}). Must match the plugin manifest.
-  --host <address>   Bridge bind address (default ${DEFAULT_HOST}, loopback only).
+  --host <address>   Bind one address instead of the loopback defaults
+                     (${DEFAULT_HOSTS.join(" and ")}).
   --token <secret>   Require the plugin to present this shared secret.
   --plugin-path      Print the path to the plugin manifest and exit.
   --version          Print the version and exit.
@@ -67,7 +68,7 @@ hand. Health check while it runs: curl http://127.0.0.1:${DEFAULT_PORT}/health
 
 function parseArgs(argv: string[]): CliOptions {
   const options: CliOptions = {
-    host: process.env.FIGMA_MCP_HOST ?? DEFAULT_HOST,
+    hosts: process.env.FIGMA_MCP_HOST ? [process.env.FIGMA_MCP_HOST] : DEFAULT_HOSTS,
     port: Number(process.env.FIGMA_MCP_PORT ?? DEFAULT_PORT),
     ...(process.env.FIGMA_MCP_TOKEN ? { token: process.env.FIGMA_MCP_TOKEN } : {}),
   };
@@ -100,7 +101,7 @@ function parseArgs(argv: string[]): CliOptions {
       case "--host": {
         const value = argv[++i];
         if (!value) fail("--host expects an address.");
-        options.host = value;
+        options.hosts = [value];
         break;
       }
       case "--token": {
@@ -126,7 +127,7 @@ async function main(): Promise<void> {
   const options = parseArgs(process.argv.slice(2));
 
   const bridge = new Bridge({
-    host: options.host,
+    hosts: options.hosts,
     port: options.port,
     serverVersion: VERSION,
     ...(options.token ? { token: options.token } : {}),

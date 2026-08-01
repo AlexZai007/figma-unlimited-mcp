@@ -30,17 +30,31 @@ const constant = (name) => {
 const protocolVersion = constant("PROTOCOL_VERSION");
 const bridgePort = constant("DEFAULT_PORT");
 
-// A manifest that allows a different port than the server defaults to is the
-// single most confusing failure mode in this project. Catch it at build time.
+// Two manifest mistakes are worth catching here, because both fail at plugin
+// load time or — worse — silently, long after the build looked fine.
 const manifest = JSON.parse(readFileSync(resolve(PLUGIN, "manifest.json"), "utf8"));
 const allowed = [
   ...(manifest.networkAccess?.allowedDomains ?? []),
   ...(manifest.networkAccess?.devAllowedDomains ?? []),
 ];
+
+// 1. An allowlist that disagrees with the server port: Figma blocks the
+//    connection without saying anything and the plugin just never connects.
 if (!allowed.some((domain) => domain.endsWith(`:${bridgePort}`))) {
   throw new Error(
     `plugin/manifest.json does not allow port ${bridgePort}, which is ` +
       `DEFAULT_PORT in src/protocol.ts. Update networkAccess.allowedDomains.`,
+  );
+}
+
+// 2. An IP literal: Figma's manifest validator rejects these outright with
+//    "must be a valid URL" and refuses to load the plugin at all. Only the
+//    hostname form is accepted, so the bridge listens on both loopback families.
+const ipLiteral = allowed.find((domain) => /\/\/\d{1,3}(\.\d{1,3}){3}(:|$)/.test(domain));
+if (ipLiteral) {
+  throw new Error(
+    `plugin/manifest.json contains "${ipLiteral}". Figma rejects IP literals in ` +
+      `networkAccess ("must be a valid URL") — use ws://localhost:${bridgePort} instead.`,
   );
 }
 

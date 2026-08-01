@@ -39,7 +39,7 @@ It is not a workaround for a paywall — a plugin can only ever do what you, the
 │ (Claude, …)  │ ◄───────────────── │      -mcp        │
 └──────────────┘                    └────────┬─────────┘
                                              │ WebSocket
-                                             │ 127.0.0.1:3055
+                                             │ localhost:3055
                                     ┌────────▼─────────┐
                                     │  ui.html (iframe)│  ← the only part of a
                                     └────────┬─────────┘    plugin allowed to
@@ -141,7 +141,7 @@ Stated plainly, because finding these out later is worse:
 
 ## Security
 
-- The bridge binds to `127.0.0.1` only.
+- The bridge binds to loopback only — `127.0.0.1` and `::1`, never a routable interface.
 - Any local process could connect to the port and drive your board. If that matters on your machine, start the server with `--token <secret>` and enter the same secret in the plugin's token field.
 - The plugin's `networkAccess` allowlist contains only loopback addresses, so Figma itself blocks it from reaching anything else.
 - `delete_nodes` is irreversible from the agent's side. It is marked as destructive in the tool schema so clients can prompt before running it.

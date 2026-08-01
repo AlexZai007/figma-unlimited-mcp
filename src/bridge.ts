@@ -30,7 +30,8 @@ export class BridgeError extends Error {
 }
 
 export interface BridgeOptions {
-  host: string;
+  /** Loopback addresses to bind. Binding fails only if none of them work. */
+  hosts: readonly string[];
   port: number;
   /** Optional shared secret the plugin must present in its `hello`. */
   token?: string;
@@ -62,7 +63,7 @@ export class Bridge {
   readonly #options: Required<Omit<BridgeOptions, "token">> & { token?: string };
   readonly #pending = new Map<string, PendingCommand>();
 
-  #http: Server | null = null;
+  #http: Server[] = [];
   #wss: WebSocketServer | null = null;
   #connection: Connection | null = null;
   #heartbeat: NodeJS.Timeout | null = null;
@@ -84,43 +85,82 @@ export class Bridge {
     return this.#connection?.context ?? null;
   }
 
-  /** Starts listening. Resolves once the port is bound. */
+  /**
+   * Starts listening on every configured loopback address.
+   *
+   * One `WebSocketServer` is shared across the listeners in `noServer` mode, so
+   * a plugin reaching us over IPv4 or IPv6 lands in the same connection slot.
+   */
   async start(): Promise<void> {
-    const http = createServer((req, res) => this.#handleHttp(req, res));
-    const wss = new WebSocketServer({ server: http, path: "/bridge" });
-
+    const wss = new WebSocketServer({ noServer: true });
     wss.on("connection", (socket) => this.#handleConnection(socket));
     wss.on("error", (error) => log.error(`WebSocket server error: ${error.message}`));
 
-    await new Promise<void>((resolve, reject) => {
-      const onError = (error: NodeJS.ErrnoException) => {
-        if (error.code === "EADDRINUSE") {
-          reject(
-            new Error(
-              `Port ${this.#options.port} is already in use. Another ` +
-                `figma-unlimited-mcp instance is probably running. Stop it, or ` +
-                `start this one with --port <other> (and update the plugin manifest).`,
-            ),
-          );
-        } else {
-          reject(error);
-        }
-      };
-      http.once("error", onError);
-      http.listen(this.#options.port, this.#options.host, () => {
-        http.off("error", onError);
-        resolve();
-      });
-    });
+    const bound: string[] = [];
+    const failures: string[] = [];
 
-    this.#http = http;
+    for (const host of this.#options.hosts) {
+      const http = createServer((req, res) => this.#handleHttp(req, res));
+      http.on("upgrade", (req, socket, head) => {
+        if (!req.url || new URL(req.url, "http://localhost").pathname !== "/bridge") {
+          socket.destroy();
+          return;
+        }
+        wss.handleUpgrade(req, socket, head, (ws) => wss.emit("connection", ws, req));
+      });
+
+      try {
+        await this.#listen(http, host);
+        this.#http.push(http);
+        bound.push(host);
+      } catch (error) {
+        const code = (error as NodeJS.ErrnoException).code;
+
+        // A port collision is a real problem the user must resolve. A missing
+        // address family just means this machine does not do IPv6.
+        if (code === "EADDRINUSE") {
+          await this.stop();
+          throw new Error(
+            `Port ${this.#options.port} is already in use on ${host}. Another ` +
+              "figma-unlimited-mcp instance is probably running. Stop it, or start " +
+              "this one with --port <other> (and update plugin/manifest.json to match).",
+          );
+        }
+
+        failures.push(`${host} (${code ?? "unknown error"})`);
+        http.close();
+      }
+    }
+
+    if (bound.length === 0) {
+      throw new Error(
+        `Could not bind port ${this.#options.port} on any of ` +
+          `${this.#options.hosts.join(", ")}: ${failures.join("; ")}`,
+      );
+    }
+
     this.#wss = wss;
     this.#heartbeat = setInterval(() => this.#ping(), HEARTBEAT_INTERVAL_MS);
     this.#heartbeat.unref();
 
     log.info(
-      `Bridge listening on ws://${this.#options.host}:${this.#options.port}/bridge`,
+      `Bridge listening on ws://localhost:${this.#options.port}/bridge ` +
+        `(bound: ${bound.join(", ")})`,
     );
+    if (failures.length > 0) {
+      log.debug(`Skipped loopback addresses: ${failures.join("; ")}`);
+    }
+  }
+
+  #listen(http: Server, host: string): Promise<void> {
+    return new Promise<void>((resolve, reject) => {
+      const onError = (error: Error) => reject(error);
+      http.once("error", onError);
+      http.listen(this.#options.port, host, () => {
+        http.off("error", onError);
+        resolve();
+      });
+    });
   }
 
   /** Closes every socket and releases the port. */
@@ -141,13 +181,14 @@ export class Bridge {
       if (!this.#wss) return resolve();
       this.#wss.close(() => resolve());
     });
-    await new Promise<void>((resolve) => {
-      if (!this.#http) return resolve();
-      this.#http.close(() => resolve());
-    });
+    await Promise.all(
+      this.#http.map(
+        (http) => new Promise<void>((resolve) => http.close(() => resolve())),
+      ),
+    );
 
     this.#wss = null;
-    this.#http = null;
+    this.#http = [];
   }
 
   /**
