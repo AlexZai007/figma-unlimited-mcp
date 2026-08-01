@@ -9,7 +9,7 @@ npm install
 npm run verify
 ```
 
-`npm run verify` runs typecheck, build, and tests — the same three things CI runs.
+`npm run verify` runs typecheck, build, and tests. Run it before every PR.
 
 Then import `plugin/manifest.json` **from your clone** into the Figma desktop app:
 **Plugins → Development → Import plugin from manifest…**
