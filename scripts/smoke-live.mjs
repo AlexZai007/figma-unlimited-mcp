@@ -104,6 +104,22 @@ const child = spawn(process.execPath, [ENTRY], {
 });
 child.stderr.on("data", (c) => process.stderr.write(`[server] ${c}`));
 
+/* Killing this script must kill the server it spawned; see demo.mjs. */
+const stopServer = () => {
+  try {
+    child.kill("SIGKILL");
+  } catch {
+    /* already gone */
+  }
+};
+process.on("exit", stopServer);
+for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
+  process.on(signal, () => {
+    stopServer();
+    process.exit(130);
+  });
+}
+
 const client = new McpClient(child);
 
 try {

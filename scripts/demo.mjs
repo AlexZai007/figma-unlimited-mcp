@@ -330,6 +330,27 @@ const child = spawn(process.execPath, [ENTRY], {
 });
 child.stderr.on("data", (c) => process.stderr.write(`[server] ${c}`));
 
+/*
+  Killing this script must kill the server it spawned. Without this, a Ctrl+C
+  mid-run orphans the bridge, it keeps holding port 3055, and every later run
+  dies with EADDRINUSE — which is a miserable thing to discover halfway through
+  a screen recording.
+*/
+const stopServer = () => {
+  try {
+    child.kill("SIGKILL");
+  } catch {
+    /* already gone */
+  }
+};
+process.on("exit", stopServer);
+for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
+  process.on(signal, () => {
+    stopServer();
+    process.exit(130);
+  });
+}
+
 const mcp = new Mcp(child);
 const startedAt = Date.now();
 
@@ -345,14 +366,21 @@ try {
   process.stdout.write(dim("  waiting for the Figma plugin… "));
 
   let board = null;
-  for (let attempt = 0; attempt < 600 && !board; attempt += 1) {
+  let lastError = "";
+  for (let attempt = 0; attempt < 90 && !board; attempt += 1) {
     try {
       board = await mcp.call("get_board_info");
-    } catch {
+    } catch (error) {
+      // Say what is actually wrong rather than spinning silently: "no plugin
+      // connected" and "plugin connected but not answering" need different fixes.
+      if (error.message !== lastError) {
+        lastError = error.message;
+        process.stdout.write(`\n  ${dim(lastError.split(".")[0])}\n  ${dim("still waiting… ")}`);
+      }
       await new Promise((r) => setTimeout(r, 1000));
     }
   }
-  if (!board) throw new Error("the plugin never connected");
+  if (!board) throw new Error(`gave up waiting for the plugin. Last error: ${lastError}`);
   console.log(`${green("connected")} ${dim(`· ${board.fileName} / ${board.pageName}`)}\n`);
 
   /* ------------------------------------------------------------- cleanup */

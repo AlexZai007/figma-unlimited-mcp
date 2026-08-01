@@ -417,6 +417,15 @@
   var BRIDGE_URL = "ws://localhost:__BRIDGE_PORT__/bridge";
 
   var MAX_LOG_ROWS = 120;
+  /*
+    How long to wait for the sandbox to answer a relayed command.
+
+    The UI iframe and the sandbox are separate contexts with separate
+    lifetimes. If the sandbox goes away while this iframe survives, every
+    command is delivered into silence and the agent just hangs. Answering with
+    an explicit error is far better than an unexplained stall.
+  */
+  var SANDBOX_TIMEOUT_MS = 20000;
   var RECONNECT_MIN_MS = 1000;
   var RECONNECT_MAX_MS = 8000;
 
@@ -429,6 +438,7 @@
   var halted = false;
   var ops = 0;
   var started = {};
+  var timeouts = {};
 
   var els = {
     dot: document.getElementById("dot"),
@@ -585,6 +595,26 @@
 
       case "command":
         started[message.id] = Date.now();
+        timeouts[message.id] = setTimeout(function () {
+          if (!started[message.id]) return;
+          delete started[message.id];
+          delete timeouts[message.id];
+          send({
+            kind: "result",
+            id: message.id,
+            ok: false,
+            error:
+              "The plugin sandbox did not respond within " +
+              SANDBOX_TIMEOUT_MS / 1000 +
+              "s. Close this window and run the plugin again.",
+          });
+          setStatus(
+            "blocked",
+            "Plugin not responding",
+            "Close this window and run the plugin again."
+          );
+          logRow("sandbox did not respond", null, true);
+        }, SANDBOX_TIMEOUT_MS);
         return;
     }
   }
@@ -647,6 +677,13 @@
         return;
 
       case "result":
+        if (timeouts[message.id]) {
+          clearTimeout(timeouts[message.id]);
+          delete timeouts[message.id];
+        }
+        // The sandbox timeout already answered for this one.
+        if (!started[message.id]) return;
+
         var began = started[message.id];
         var ms = began ? Date.now() - began : null;
         delete started[message.id];
