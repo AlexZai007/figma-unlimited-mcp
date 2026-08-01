@@ -8,8 +8,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+Everything below came out of the first runs against a real FigJam board. The
+automated suite could not have caught any of it, because it mocks Figma.
+
 - Figma refused to load the plugin with `Manifest error: Invalid value for allowedDomains. 'ws://127.0.0.1:3055' must be a valid URL.` — its validator rejects IP literals in `networkAccess`. The allowlist and the UI now use `ws://localhost:3055`, and `npm run build` fails if an IP literal returns.
 - The bridge now binds both `127.0.0.1` and `::1`, sharing one WebSocket server, so it does not matter which family Chromium resolves `localhost` to. Binding `::1` is best effort; startup fails only if every address fails.
+- Running the plugin failed outright with `"currentuser" permission not specified in manifest.json`. `describeContext()` read `figma.currentUser` to report a name nothing consumed; the read is gone rather than the permission declared.
+- `create_code_blocks` failed on an unloaded `Source Code Pro Medium` — FigJam sets code blocks in Source Code Pro, not Inter. That face is preloaded now, and every text write goes through `withFontRetry()`, which parses the wanted font out of Figma's own error message and retries once.
+- `find_nodes` crashed the whole traversal on `undefined.toLowerCase()`: table cells carry no `name`. The predicate now narrows every property to a string, skips nodes with no id, and swallows per-node errors.
+- Content created with a section's `parentId` landed outside that section, because a single global placement cursor knew nothing about where the section was. There is now one cursor per destination; a section's starts inside its frame and wraps at its width.
+- A `create_*` that failed partway left a half-built node on the board. Every create runs through `building()`, which removes the node if a later step throws.
+
+### Added
+
+- `scripts/smoke-live.mjs` (`npm run smoke`) — exercises every tool against a real board through the real MCP transport. Read-only by default; `--write` creates content inside disposable sections, `--clean` removes them.
 
 ### Roadmap
 
