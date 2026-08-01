@@ -43,6 +43,8 @@ function ensureFonts(): Promise<void> {
         { family: "Inter", style: "Regular" },
         { family: "Inter", style: "Medium" },
         { family: "Inter", style: "Bold" },
+        // Code blocks do not use Inter; FigJam sets them in Source Code Pro.
+        { family: "Source Code Pro", style: "Medium" },
       ];
       const results = await Promise.all(
         wanted.map((font) =>
@@ -62,6 +64,38 @@ function ensureFonts(): Promise<void> {
     })();
   }
   return fontsReady;
+}
+
+/**
+ * Figma's "unloaded font" error names the font it wanted, e.g.
+ *   Cannot write to node with unloaded font "Source Code Pro Medium". Please
+ *   call figma.loadFontAsync({ family: "Source Code Pro", style: "Medium" })…
+ * Pulling the font back out of that message lets us recover from any node type
+ * whose default font we did not think to preload.
+ */
+function parseMissingFont(error: unknown): FontName | null {
+  const message = error instanceof Error ? error.message : String(error);
+  const match = message.match(/family:\s*"([^"]+)",\s*style:\s*"([^"]+)"/);
+  return match && match[1] && match[2] ? { family: match[1], style: match[2] } : null;
+}
+
+/**
+ * Writes text, loading the required font and retrying once if Figma says the
+ * font is not loaded.
+ *
+ * The callback must be a bare assignment with no other side effects — it runs
+ * twice in the recovery path.
+ */
+async function withFontRetry(write: () => void): Promise<void> {
+  try {
+    write();
+    return;
+  } catch (error) {
+    const font = parseMissingFont(error);
+    if (!font) throw error;
+    await figma.loadFontAsync(font);
+    write();
+  }
 }
 
 /** Loads every font already used by an existing text node, so it can be edited. */
@@ -245,20 +279,26 @@ function textOf(node: SceneNode): string | undefined {
 /** Writes text into whichever text carrier the node has. Returns false if none. */
 async function writeText(node: SceneNode, value: string): Promise<boolean> {
   if (node.type === "CODE_BLOCK") {
-    node.code = value;
+    await withFontRetry(() => {
+      node.code = value;
+    });
     return true;
   }
 
   await loadFontsFor(node);
 
   if (node.type === "TEXT") {
-    node.characters = value;
+    await withFontRetry(() => {
+      node.characters = value;
+    });
     return true;
   }
 
   const sublayer = (node as { text?: TextSublayerNode }).text;
   if (sublayer) {
-    sublayer.characters = value;
+    await withFontRetry(() => {
+      sublayer.characters = value;
+    });
     return true;
   }
 
@@ -596,7 +636,9 @@ const handlers: Record<string, Handler> = {
       const spot = resolveSpot(item.x, item.y, sticky.width, sticky.height);
       place(sticky, item.parentId, spot.x, spot.y);
 
-      sticky.text.characters = item.text ?? "";
+      await withFontRetry(() => {
+        sticky.text.characters = item.text ?? "";
+      });
       created.push(serialize(sticky, 0));
     }
 
@@ -619,7 +661,9 @@ const handlers: Record<string, Handler> = {
       const spot = resolveSpot(item.x, item.y, width, height);
       place(shape, item.parentId, spot.x, spot.y);
 
-      shape.text.characters = item.text ?? "";
+      await withFontRetry(() => {
+        shape.text.characters = item.text ?? "";
+      });
       created.push(serialize(shape, 0));
     }
 
@@ -633,7 +677,9 @@ const handlers: Record<string, Handler> = {
     for (const item of params.items as Params[]) {
       const text = figma.createText();
       text.fontSize = item.fontSize ?? 24;
-      text.characters = item.text ?? "";
+      await withFontRetry(() => {
+        text.characters = item.text ?? "";
+      });
       if (item.color) text.fills = [solidPaint(item.color)];
 
       if (typeof item.width === "number") {
@@ -655,7 +701,9 @@ const handlers: Record<string, Handler> = {
 
     for (const item of params.items as Params[]) {
       const block = figma.createCodeBlock();
-      block.code = item.code ?? "";
+      await withFontRetry(() => {
+        block.code = item.code ?? "";
+      });
       block.codeLanguage = (item.language ?? "PLAINTEXT") as CodeBlockNode["codeLanguage"];
 
       const spot = resolveSpot(item.x, item.y, block.width, block.height);
@@ -700,7 +748,11 @@ const handlers: Record<string, Handler> = {
       for (let r = 0; r < rows; r += 1) {
         for (let c = 0; c < columns; c += 1) {
           const value = cells[r] && cells[r][c];
-          if (value) table.cellAt(r, c).text.characters = value;
+          if (value) {
+            await withFontRetry(() => {
+              table.cellAt(r, c).text.characters = value;
+            });
+          }
         }
       }
 
@@ -725,20 +777,16 @@ const handlers: Record<string, Handler> = {
         continue;
       }
 
-      created.push(
-        serialize(
-          buildConnector({
-            from: from.id,
-            to: to.id,
-            label: item.label,
-            lineType: item.lineType,
-            startCap: item.startCap,
-            endCap: item.endCap,
-            color: item.color,
-          }),
-          0,
-        ),
-      );
+      const connector = await buildConnector({
+        from: from.id,
+        to: to.id,
+        label: item.label,
+        lineType: item.lineType,
+        startCap: item.startCap,
+        endCap: item.endCap,
+        color: item.color,
+      });
+      created.push(serialize(connector, 0));
     }
 
     return { created, failed };
@@ -789,7 +837,9 @@ const handlers: Record<string, Handler> = {
         sticky.authorVisible = false;
         sticky.fills = [solidPaint(node.color ?? "yellow")];
         place(sticky, parentId, x, y);
-        sticky.text.characters = node.text ?? "";
+        await withFontRetry(() => {
+          sticky.text.characters = node.text ?? "";
+        });
         scene = sticky;
       } else {
         const shape = figma.createShapeWithText();
@@ -797,7 +847,9 @@ const handlers: Record<string, Handler> = {
         if (node.color) shape.fills = [solidPaint(node.color)];
         shape.resize(node.width, node.height);
         place(shape, parentId, x, y);
-        shape.text.characters = node.text ?? "";
+        await withFontRetry(() => {
+          shape.text.characters = node.text ?? "";
+        });
         scene = shape;
       }
 
@@ -811,7 +863,7 @@ const handlers: Record<string, Handler> = {
       const to = idByKey[edge.to];
       if (!from || !to) continue;
 
-      buildConnector({
+      await buildConnector({
         from,
         to,
         label: edge.label,
@@ -939,7 +991,7 @@ const handlers: Record<string, Handler> = {
 };
 
 /** Creates a connector between two existing nodes. */
-function buildConnector(options: {
+async function buildConnector(options: {
   from: string;
   to: string;
   label?: string;
@@ -947,7 +999,7 @@ function buildConnector(options: {
   startCap?: string;
   endCap?: string;
   color?: string;
-}): ConnectorNode {
+}): Promise<ConnectorNode> {
   const connector = figma.createConnector();
 
   connector.connectorStart = { endpointNodeId: options.from, magnet: "AUTO" };
@@ -957,7 +1009,12 @@ function buildConnector(options: {
   connector.connectorEndStrokeCap = (options.endCap ?? "ARROW_LINES") as ConnectorStrokeCap;
 
   if (options.color) connector.strokes = [solidPaint(options.color)];
-  if (options.label) connector.text.characters = options.label;
+  if (options.label) {
+    const label = options.label;
+    await withFontRetry(() => {
+      connector.text.characters = label;
+    });
+  }
 
   return connector;
 }

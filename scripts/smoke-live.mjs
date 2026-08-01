@@ -9,10 +9,11 @@
  *
  *   node scripts/smoke-live.mjs            # read-only
  *   node scripts/smoke-live.mjs --write    # also creates content
+ *   node scripts/smoke-live.mjs --clean    # delete what earlier runs left behind
  *
- * With --write, everything is created inside one section named
- * "Smoke test — figma-unlimited-mcp" so it can be deleted in a single click.
- * Run it on a scratch board, not on anything you care about.
+ * With --write, everything is created inside sections whose names start with
+ * "Smoke test", and any such sections from a previous run are removed first, so
+ * repeated runs do not pile up. Use a scratch board, not one you care about.
  */
 
 import { spawn } from "node:child_process";
@@ -22,8 +23,11 @@ import { fileURLToPath } from "node:url";
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const ENTRY = resolve(ROOT, "dist", "index.js");
 
+const CLEAN = process.argv.includes("--clean");
 const WRITE = process.argv.includes("--write");
 const SECTION_NAME = "Smoke test — figma-unlimited-mcp";
+/** Every section this script creates starts with this, so cleanup can find them. */
+const SECTION_PREFIX = "Smoke test";
 
 /* ------------------------------------------------------------------ client */
 
@@ -129,6 +133,26 @@ try {
     console.log("⚠️  This is not a FigJam board. Creation will fail.\n");
   }
 
+  /** Removes sections left by an earlier run, so results stay comparable. */
+  async function cleanup() {
+    const found = json(
+      await client.call("find_nodes", { query: SECTION_PREFIX, types: ["SECTION"], limit: 50 }),
+    );
+    const ids = found.nodes.filter((n) => n.name.startsWith(SECTION_PREFIX)).map((n) => n.id);
+    if (ids.length === 0) return 0;
+    const result = json(await client.call("delete_nodes", { nodeIds: ids }));
+    return result.deleted.length;
+  }
+
+  if (CLEAN) {
+    const removed = await cleanup();
+    console.log(`Removed ${removed} leftover smoke section(s).`);
+    if (!WRITE) {
+      child.kill("SIGTERM");
+      process.exit(0);
+    }
+  }
+
   console.log("Reading:");
   await step("list_nodes", async () => {
     const r = json(await client.call("list_nodes", { limit: 5 }));
@@ -155,6 +179,11 @@ try {
   } else {
     console.log("\nWriting:");
     const created = [];
+
+    await step("cleanup of earlier runs", async () => {
+      const removed = await cleanup();
+      return `${removed} old section(s) removed`;
+    });
 
     await step("create_sections", async () => {
       const r = json(
