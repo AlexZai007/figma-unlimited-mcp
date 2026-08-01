@@ -70,8 +70,16 @@ class Mcp {
   async call(name, args = {}) {
     const result = await this.request("tools/call", { name, arguments: args });
     if (result.isError) throw new Error(result.content[0].text);
+
+    // Most tools answer with JSON, but a few (focus_view) answer with a plain
+    // sentence. Hand back whatever came, parsed when it parses.
     const text = result.content.find((c) => c.type === "text");
-    return text ? JSON.parse(text.text) : {};
+    if (!text) return {};
+    try {
+      return JSON.parse(text.text);
+    } catch {
+      return { message: text.text };
+    }
   }
 }
 
@@ -254,15 +262,16 @@ const CATALOG = [
 
 const CONFIG = [
   {
-    language: "YAML",
+    language: "JSON",
     code: [
-      "ingest:",
-      "  batch_size: 5000",
-      "  flush_interval: 250ms",
-      "  compression: zstd",
-      "  dlq:",
-      "    after_attempts: 3",
-      "    topic: events.dlq",
+      '{',
+      '  "ingest": {',
+      '    "batch_size": 5000,',
+      '    "flush_interval_ms": 250,',
+      '    "compression": "zstd",',
+      '    "dlq": { "after_attempts": 3, "topic": "events.dlq" }',
+      '  }',
+      '}',
     ].join("\n"),
   },
   {
@@ -352,7 +361,7 @@ for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
 }
 
 const mcp = new Mcp(child);
-const startedAt = Date.now();
+let buildStartedAt = 0;
 
 try {
   await mcp.request("initialize", {
@@ -382,6 +391,7 @@ try {
   }
   if (!board) throw new Error(`gave up waiting for the plugin. Last error: ${lastError}`);
   console.log(`${green("connected")} ${dim(`· ${board.fileName} / ${board.pageName}`)}\n`);
+  buildStartedAt = Date.now();
 
   /* ------------------------------------------------------------- cleanup */
 
@@ -409,7 +419,7 @@ try {
 
   /* -------------------------------------------------------------- build */
 
-  const GAP = 320;
+  const GAP = 220;
   let architecture;
   let lifecycle;
   let incident;
@@ -444,6 +454,7 @@ try {
   });
 
   const rowTwoY = architecture.layoutBounds.height + GAP * 2;
+  // The third column stacks two panels; the row must clear the taller side.
 
   await stage("request lifecycle", async () => {
     lifecycle = await mcp.call("create_diagram", {
@@ -500,9 +511,9 @@ try {
         {
           name: `${TAG} 05 · CONFIG`,
           width: 1100,
-          height: 1400,
+          height: 900,
           x: colThreeX,
-          y: rowTwoY + 1000,
+          y: rowTwoY + 900,
         },
       ],
     });
@@ -514,7 +525,13 @@ try {
   });
 
   const rowThreeY =
-    rowTwoY + Math.max(lifecycle.layoutBounds.height, incident.layoutBounds.height) + GAP * 2;
+    rowTwoY +
+    Math.max(
+      lifecycle.layoutBounds.height,
+      incident.layoutBounds.height,
+      1800, // the catalog and config panels stacked in column three
+    ) +
+    GAP;
 
   await stage("review notes", async () => {
     const sections = await mcp.call("create_sections", {
@@ -522,7 +539,7 @@ try {
         {
           name: `${TAG} 06 · REVIEW — ${REVIEW.length} findings`,
           width: 2500,
-          height: 1500,
+          height: 1150,
           x: 0,
           y: rowThreeY,
         },
@@ -554,18 +571,17 @@ try {
     return sections.created.length + shapes.created.length;
   });
 
-  await stage("cross-panel links", async () => {
+  await stage("feedback loops", async () => {
     // The diagrams return their nodes in the order they were sent, so the
-    // input index is enough to wire one panel to another.
+    // input index is enough to find one again.
     const arch = (key) => architecture.created[ARCHITECTURE.nodes.findIndex((n) => n.key === key)].id;
-    const life = (key) => lifecycle.created[LIFECYCLE.nodes.findIndex((n) => n.key === key)].id;
-    const inc = (key) => incident.created[INCIDENT.nodes.findIndex((n) => n.key === key)].id;
 
+    // Backward edges a layered layout cannot express: the DAG flows one way,
+    // these loop back.
     const result = await mcp.call("create_connectors", {
       items: [
-        { from: arch("gw"), to: life("in"), label: "detail →", lineType: "STRAIGHT", color: "violet" },
-        { from: arch("alerts"), to: inc("fire"), label: "triggers →", lineType: "STRAIGHT", color: "red" },
-        { from: arch("cache"), to: life("hit"), label: "lookup", lineType: "STRAIGHT", color: "teal" },
+        { from: arch("dlq"), to: arch("ingest"), label: "replay", color: "orange" },
+        { from: arch("blob"), to: arch("query"), label: "backfill", color: "teal" },
       ],
     });
     return result.created.length;
@@ -576,7 +592,7 @@ try {
     return 0;
   });
 
-  const elapsed = ((Date.now() - startedAt) / 1000).toFixed(1);
+  const elapsed = ((Date.now() - buildStartedAt) / 1000).toFixed(1);
   console.log(
     `\n  ${bold(`${nodesMade} nodes`)} in ${bold(`${elapsed}s`)} ` +
       dim(`· ${step} steps · none of it counted against a Figma quota`),

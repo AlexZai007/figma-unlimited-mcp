@@ -814,7 +814,13 @@ const handlers: Record<string, Handler> = {
         await withFontRetry(() => {
           node.code = item.code ?? "";
         });
-        node.codeLanguage = (item.language ?? "PLAINTEXT") as CodeBlockNode["codeLanguage"];
+        // Figma rejects languages it does not know; plain text beats failing
+        // the whole call over syntax highlighting.
+        try {
+          node.codeLanguage = (item.language ?? "PLAINTEXT") as CodeBlockNode["codeLanguage"];
+        } catch {
+          node.codeLanguage = "PLAINTEXT";
+        }
 
         const spot = resolveSpot(item.parentId, item.x, item.y, node.width, node.height);
         place(node, item.parentId, spot.x, spot.y);

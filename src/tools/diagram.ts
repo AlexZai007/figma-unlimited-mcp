@@ -26,6 +26,63 @@ const DEFAULT_SIZE = {
   sticky: { width: 240, height: 240 },
 };
 
+/**
+ * Shapes whose usable area is much smaller than their bounding box: a label
+ * sits in the middle, where a diamond or ellipse has already narrowed. They
+ * need extra room for the same text or FigJam truncates it.
+ */
+const ROOMY_SHAPES = new Set([
+  "DIAMOND",
+  "ELLIPSE",
+  "TRIANGLE_UP",
+  "TRIANGLE_DOWN",
+  "HEXAGON",
+  "OCTAGON",
+  "PENTAGON",
+  "STAR",
+  "SPEECH_BUBBLE",
+  "SHIELD",
+]);
+
+/** Rough advance width of one character at FigJam's default shape font size. */
+const CHAR_WIDTH = 8.6;
+const LINE_HEIGHT = 26;
+const PADDING_X = 44;
+const PADDING_Y = 44;
+
+const MIN_WIDTH = 160;
+const MAX_WIDTH = 340;
+const MIN_HEIGHT = 90;
+
+/**
+ * Sizes a node so its label actually fits.
+ *
+ * FigJam clips shape text rather than growing the shape, so a fixed default
+ * silently truncates anything longer than a couple of words — "Under quota?"
+ * became "Under qu…". Measuring the longest line is crude but it is the
+ * difference between a readable diagram and a broken one.
+ */
+function sizeForText(text: string, shapeType: string): { width: number; height: number } {
+  const lines = text.split("\n");
+  const longest = Math.max(1, ...lines.map((line) => line.length));
+  const roomy = ROOMY_SHAPES.has(shapeType) ? 1.4 : 1;
+
+  const width = Math.min(
+    MAX_WIDTH,
+    Math.max(MIN_WIDTH, Math.round((longest * CHAR_WIDTH + PADDING_X) * roomy)),
+  );
+
+  // Long labels wrap inside the shape, so height follows the wrapped line count.
+  const perLine = Math.max(1, Math.floor((width / roomy - PADDING_X) / CHAR_WIDTH));
+  const wrapped = lines.reduce(
+    (total, line) => total + Math.max(1, Math.ceil(line.length / perLine)),
+    0,
+  );
+  const height = Math.max(MIN_HEIGHT, Math.round((wrapped * LINE_HEIGHT + PADDING_Y) * roomy));
+
+  return { width, height };
+}
+
 /** Breathing room between the diagram content and its wrapping section. */
 const SECTION_PADDING = 64;
 /** Extra top padding so content clears the section's title bar. */
@@ -86,12 +143,12 @@ export function registerDiagramTools(server: McpServer, bridge: Bridge): void {
         gapMain: z
           .number()
           .min(0)
-          .default(140)
+          .default(190)
           .describe("Spacing between layers, along the flow axis."),
         gapCross: z
           .number()
           .min(0)
-          .default(48)
+          .default(64)
           .describe("Spacing between siblings, across the flow axis."),
         x: z.number().optional().describe("Top-left x. Defaults to free space near the viewport."),
         y: z.number().optional().describe("Top-left y. Defaults to free space near the viewport."),
@@ -128,11 +185,19 @@ export function registerDiagramTools(server: McpServer, bridge: Bridge): void {
         );
         const usableEdges = edges.filter((e) => known.has(e.from) && known.has(e.to));
 
-        const defaults = style === "stickies" ? DEFAULT_SIZE.sticky : DEFAULT_SIZE.shape;
+        const stickies = style === "stickies";
+        const sizeOf = (node: DiagramArgs["nodes"][number]) => {
+          if (stickies) return DEFAULT_SIZE.sticky;
+          const measured = sizeForText(node.text ?? "", node.shapeType ?? "ROUNDED_RECTANGLE");
+          return {
+            width: node.width ?? measured.width,
+            height: node.height ?? measured.height,
+          };
+        };
+
         const layoutNodes: LayoutNode[] = nodes.map((node) => ({
           key: node.key,
-          width: node.width ?? defaults.width,
-          height: node.height ?? defaults.height,
+          ...sizeOf(node),
         }));
         const layoutEdges: LayoutEdge[] = usableEdges.map((e) => ({
           from: e.from,
@@ -152,6 +217,7 @@ export function registerDiagramTools(server: McpServer, bridge: Bridge): void {
         const placedByKey = new Map(layout.nodes.map((n) => [n.key, n]));
         const payloadNodes = nodes.map((node) => {
           const placed = placedByKey.get(node.key);
+          const size = sizeOf(node);
           return {
             key: node.key,
             text: node.text ?? "",
@@ -159,8 +225,8 @@ export function registerDiagramTools(server: McpServer, bridge: Bridge): void {
             color: node.color,
             x: placed?.x ?? 0,
             y: placed?.y ?? 0,
-            width: node.width ?? defaults.width,
-            height: node.height ?? defaults.height,
+            width: size.width,
+            height: size.height,
           };
         });
 

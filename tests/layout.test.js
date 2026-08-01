@@ -152,3 +152,89 @@ test("handles an empty graph", () => {
   assert.deepEqual(result.nodes, []);
   assert.deepEqual(result.bounds, { x: 5, y: 6, width: 0, height: 0 });
 });
+
+/* ------------------------------------------------- crossing reduction --- */
+
+/** Counts pairs of edges that cross between two adjacent layers. */
+function crossings(result, edges) {
+  const pos = new Map();
+  for (const n of result.nodes) pos.set(n.key, { layer: n.layer, at: 0 });
+
+  const byLayer = new Map();
+  for (const n of result.nodes) {
+    if (!byLayer.has(n.layer)) byLayer.set(n.layer, []);
+    byLayer.get(n.layer).push(n);
+  }
+  for (const [, members] of byLayer) {
+    members.sort((a, b) => a.y - b.y || a.x - b.x);
+    members.forEach((n, at) => (pos.get(n.key).at = at));
+  }
+
+  const spans = edges
+    .map((e) => ({ a: pos.get(e.from), b: pos.get(e.to) }))
+    .filter((s) => s.a && s.b && s.b.layer === s.a.layer + 1);
+
+  let total = 0;
+  for (let i = 0; i < spans.length; i += 1) {
+    for (let j = i + 1; j < spans.length; j += 1) {
+      const p = spans[i];
+      const q = spans[j];
+      if (p.a.layer !== q.a.layer) continue;
+      if ((p.a.at - q.a.at) * (p.b.at - q.b.at) < 0) total += 1;
+    }
+  }
+  return total;
+}
+
+test("reorders layers to remove crossings", () => {
+  // Deliberately adversarial input order: every edge crosses if the layers
+  // keep the order they were given in.
+  const nodes = [box("a1"), box("a2"), box("a3"), box("b1"), box("b2"), box("b3")];
+  const edges = [
+    { from: "a1", to: "b3" },
+    { from: "a2", to: "b2" },
+    { from: "a3", to: "b1" },
+  ];
+
+  const result = layeredLayout(nodes, edges, {});
+  assert.equal(crossings(result, edges), 0, "barycentre ordering untangles them");
+});
+
+test("keeps a fan-out untangled", () => {
+  const nodes = [box("root"), box("x"), box("y"), box("z"), box("end")];
+  const edges = [
+    { from: "root", to: "x" },
+    { from: "root", to: "y" },
+    { from: "root", to: "z" },
+    { from: "x", to: "end" },
+    { from: "y", to: "end" },
+    { from: "z", to: "end" },
+  ];
+  const result = layeredLayout(nodes, edges, {});
+  assert.equal(crossings(result, edges), 0);
+});
+
+test("ordering is deterministic", () => {
+  const nodes = [box("a"), box("b"), box("c"), box("d")];
+  const edges = [
+    { from: "a", to: "d" },
+    { from: "b", to: "c" },
+  ];
+  const first = layeredLayout(nodes, edges, {});
+  const second = layeredLayout(nodes, edges, {});
+  assert.deepEqual(
+    first.nodes.map((n) => [n.key, n.x, n.y]),
+    second.nodes.map((n) => [n.key, n.x, n.y]),
+    "same input gives byte-identical placement",
+  );
+});
+
+test("nodes with no edges keep their relative order", () => {
+  const nodes = [box("solo1"), box("solo2"), box("solo3")];
+  const result = layeredLayout(nodes, [], {});
+  assert.deepEqual(
+    result.nodes.map((n) => n.key),
+    ["solo1", "solo2", "solo3"],
+    "unconnected nodes do not drift between sweeps",
+  );
+});

@@ -10,9 +10,9 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 
 import type { Bridge } from "../bridge.js";
 import {
-  CODE_LANGUAGES,
   SHAPE_TYPES,
   STROKE_CAPS,
+  codeLanguageSchema,
   colorSchema,
   guard,
   jsonResult,
@@ -151,7 +151,7 @@ export function registerCreateTools(server: McpServer, bridge: Bridge): void {
           .array(
             z.object({
               code: z.string().describe("Source text."),
-              language: z.enum(CODE_LANGUAGES).default("PLAINTEXT"),
+              language: codeLanguageSchema.default("PLAINTEXT"),
               parentId: parentSchema,
               ...positionSchema,
             }),

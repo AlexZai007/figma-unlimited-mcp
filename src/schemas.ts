@@ -49,7 +49,13 @@ export const STROKE_CAPS = [
   "CIRCLE_FILLED",
 ] as const;
 
-/** Languages `figma.createCodeBlock()` can highlight. */
+/**
+ * Languages `figma.createCodeBlock()` highlights, as of the current typings.
+ *
+ * Figma's own typings warn that entries are added here without a major version
+ * bump, so this list is guidance for the model rather than a gate — see
+ * `codeLanguageSchema`.
+ */
 export const CODE_LANGUAGES = [
   "TYPESCRIPT",
   "JAVASCRIPT",
@@ -66,6 +72,7 @@ export const CODE_LANGUAGES = [
   "RUBY",
   "SWIFT",
   "KOTLIN",
+  "DART",
   "PLAINTEXT",
 ] as const;
 
@@ -77,6 +84,19 @@ export const colorSchema = z
   .string()
   .refine(isColorLike, { message: `Not a colour. ${colorHelp}` })
   .describe(colorHelp);
+
+/**
+ * Code-block language. Accepts any string: Figma grows this enum on its own
+ * schedule, and rejecting a language it now supports would be worse than
+ * passing one through. Unknown values fall back to PLAINTEXT in the plugin.
+ */
+export const codeLanguageSchema = z
+  .string()
+  .transform((value) => value.toUpperCase())
+  .describe(
+    `Syntax highlighting. Known values: ${CODE_LANGUAGES.join(", ")}. ` +
+      "Anything Figma does not recognise renders as plain text.",
+  );
 
 /** Node id as returned by any read tool. */
 export const nodeIdSchema = z
