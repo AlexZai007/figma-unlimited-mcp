@@ -85,4 +85,25 @@ writeFileSync(
     .replaceAll("__BRIDGE_PORT__", bridgePort),
 );
 
+// The UI's one irreplaceable job is handing commands down to the sandbox. Lose
+// that line and everything still looks healthy — the socket connects, the panel
+// says "Connected" — while every command silently never gets an answer. Cheap
+// static checks, but they catch exactly the regression that shipped once.
+const builtUi = readFileSync(resolve(OUT, "ui.html"), "utf8");
+const scriptStart = builtUi.indexOf("<script>");
+const styleEnd = builtUi.indexOf("</style>");
+
+if (!builtUi.includes('type: "invoke"')) {
+  throw new Error(
+    "plugin/src/ui.html never relays commands to the sandbox: no `type: \"invoke\"` " +
+      "message found. Commands would connect and then hang forever.",
+  );
+}
+if (builtUi.indexOf("function toSandbox") < Math.max(scriptStart, styleEnd)) {
+  throw new Error(
+    "toSandbox() is defined outside the <script> block in plugin/src/ui.html, " +
+      "so it will be undefined at runtime.",
+  );
+}
+
 process.stderr.write(`built plugin v${version} -> ${OUT}\n`);

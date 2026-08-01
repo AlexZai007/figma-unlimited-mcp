@@ -453,6 +453,11 @@
     clear: document.getElementById("clear"),
   };
 
+  /* Relays a message down to the plugin sandbox (`code.ts`). */
+  function toSandbox(message) {
+    parent.postMessage({ pluginMessage: message }, "*");
+  }
+
   /* ---------------------------------------------------------------- status */
 
   /*
@@ -595,6 +600,16 @@
 
       case "command":
         started[message.id] = Date.now();
+
+        // The whole point of this iframe: hand the command to the sandbox,
+        // which is the only context that can touch the Figma Plugin API.
+        toSandbox({
+          type: "invoke",
+          id: message.id,
+          command: message.command,
+          params: message.params,
+        });
+
         timeouts[message.id] = setTimeout(function () {
           if (!started[message.id]) return;
           delete started[message.id];
@@ -727,7 +742,7 @@
 
   els.save.onclick = function () {
     token = els.token.value.trim();
-    parent.postMessage({ pluginMessage: { type: "set-settings", settings: { token: token } } }, "*");
+    toSandbox({ type: "set-settings", settings: { token: token } });
   };
 
   els.reconnect.onclick = restart;
@@ -740,7 +755,7 @@
 
   /* ----------------------------------------------------------------- start */
 
-  parent.postMessage({ pluginMessage: { type: "get-context" } }, "*");
-  parent.postMessage({ pluginMessage: { type: "get-settings" } }, "*");
+  toSandbox({ type: "get-context" });
+  toSandbox({ type: "get-settings" });
   showWaiting(0);
 </script>
