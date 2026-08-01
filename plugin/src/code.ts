@@ -203,12 +203,27 @@ interface Flow {
   x: number;
   y: number;
   rowHeight: number;
+  /** Width to wrap at, so a section's content stays inside its frame. */
+  width: number;
 }
 
-let flow: Flow | null = null;
+/**
+ * One placement cursor per destination, keyed by parent id (`"PAGE"` for the
+ * page root).
+ *
+ * A single global cursor was wrong: content given `parentId` of a section was
+ * appended to that section but positioned by the page cursor, so it landed
+ * outside the section's frame and looked unparented.
+ */
+const flows = new Map<string, Flow>();
 
-/** Starts the placement cursor clear of anything already on the board. */
-function initFlow(): Flow {
+/** Padding kept between a section's frame and the content placed inside it. */
+const SECTION_INSET = 48;
+/** Extra top inset so content clears the section's title bar. */
+const SECTION_TITLE_INSET = 40;
+
+/** Starts the page cursor clear of anything already on the board. */
+function initPageFlow(): Flow {
   const content = pageContentBounds();
   const origin = content
     ? { x: content.x + content.width + FLOW_MARGIN, y: content.y }
@@ -217,17 +232,59 @@ function initFlow(): Flow {
         y: Math.round(figma.viewport.center.y - 300),
       };
 
-  return { originX: origin.x, originY: origin.y, x: origin.x, y: origin.y, rowHeight: 0 };
+  return {
+    originX: origin.x,
+    originY: origin.y,
+    x: origin.x,
+    y: origin.y,
+    rowHeight: 0,
+    width: FLOW_WIDTH,
+  };
+}
+
+/** Starts a cursor just inside a container's frame. */
+function initChildFlow(parentId: string): Flow {
+  const parent = figma.getNodeById(parentId);
+  const box = parent && "absoluteBoundingBox" in parent ? boundsOf(parent as SceneNode) : null;
+
+  // A container we cannot measure falls back to the page cursor's behaviour.
+  if (!box) return initPageFlow();
+
+  const originX = box.x + SECTION_INSET;
+  const originY = box.y + SECTION_INSET + SECTION_TITLE_INSET;
+
+  return {
+    originX,
+    originY,
+    x: originX,
+    y: originY,
+    rowHeight: 0,
+    width: Math.max(200, box.width - SECTION_INSET * 2),
+  };
+}
+
+function flowFor(parentId: string | undefined): Flow {
+  const key = !parentId || parentId === "PAGE" ? "PAGE" : parentId;
+  let existing = flows.get(key);
+  if (!existing) {
+    existing = key === "PAGE" ? initPageFlow() : initChildFlow(key);
+    flows.set(key, existing);
+  }
+  return existing;
 }
 
 /**
- * Reserves a free rectangle for auto-placed content and advances the cursor, so
+ * Reserves a free rectangle in the destination's cursor and advances it, so
  * successive create calls in one session never land on top of each other.
  */
-function reserve(width: number, height: number): { x: number; y: number } {
-  if (!flow) flow = initFlow();
+function reserve(
+  parentId: string | undefined,
+  width: number,
+  height: number,
+): { x: number; y: number } {
+  const flow = flowFor(parentId);
 
-  if (flow.x > flow.originX && flow.x + width > flow.originX + FLOW_WIDTH) {
+  if (flow.x > flow.originX && flow.x + width > flow.originX + flow.width) {
     flow.x = flow.originX;
     flow.y += flow.rowHeight + FLOW_GAP;
     flow.rowHeight = 0;
@@ -241,14 +298,38 @@ function reserve(width: number, height: number): { x: number; y: number } {
 
 /** Uses the caller's coordinates when given, otherwise reserves a free spot. */
 function resolveSpot(
+  parentId: string | undefined,
   x: number | undefined,
   y: number | undefined,
   width: number,
   height: number,
 ): { x: number; y: number } {
   if (typeof x === "number" && typeof y === "number") return { x, y };
-  const spot = reserve(width, height);
+  const spot = reserve(parentId, width, height);
   return { x: typeof x === "number" ? x : spot.x, y: typeof y === "number" ? y : spot.y };
+}
+
+/**
+ * Runs the rest of a node's construction, removing the node if anything throws.
+ *
+ * Without this a failed step — an unloadable font, a bad colour — leaves a
+ * half-built orphan on the board that nobody asked for and nobody cleans up.
+ */
+async function building<T extends SceneNode>(
+  node: T,
+  build: (node: T) => Promise<void> | void,
+): Promise<T> {
+  try {
+    await build(node);
+    return node;
+  } catch (error) {
+    try {
+      node.remove();
+    } catch {
+      // Already gone, or not removable — the original error is what matters.
+    }
+    throw error;
+  }
 }
 
 /* -------------------------------------------------------------------------- */
@@ -269,11 +350,22 @@ function fillOf(node: SceneNode): string | undefined {
   return first && first.type === "SOLID" ? fromRgb(first.color) : undefined;
 }
 
+/**
+ * Narrows an unknown Plugin API property to a string.
+ *
+ * Not every node in a FigJam document carries the properties its type suggests
+ * — table cells, for one, have no `name` — and reading one blindly yields
+ * `undefined` at exactly the moment you call a string method on it.
+ */
+function asString(value: unknown): string | undefined {
+  return typeof value === "string" ? value : undefined;
+}
+
 function textOf(node: SceneNode): string | undefined {
-  if (node.type === "TEXT") return node.characters;
-  if (node.type === "CODE_BLOCK") return node.code;
-  const sublayer = (node as { text?: TextSublayerNode }).text;
-  return sublayer ? sublayer.characters : undefined;
+  if (node.type === "TEXT") return asString(node.characters);
+  if (node.type === "CODE_BLOCK") return asString(node.code);
+  const sublayer = (node as { text?: { characters?: unknown } }).text;
+  return sublayer ? asString(sublayer.characters) : undefined;
 }
 
 /** Writes text into whichever text carrier the node has. Returns false if none. */
@@ -330,7 +422,11 @@ interface NodeSummary {
 }
 
 function serialize(node: SceneNode, depth: number): NodeSummary {
-  const summary: NodeSummary = { id: node.id, name: node.name, type: node.type };
+  const summary: NodeSummary = {
+    id: asString(node.id) ?? "",
+    name: asString(node.name) ?? node.type,
+    type: node.type,
+  };
 
   const box = boundsOf(node);
   if (box) {
@@ -552,11 +648,22 @@ const handlers: Record<string, Handler> = {
       ? new Set((params.types as string[]).map((t) => t.toUpperCase()))
       : null;
 
+    // A predicate that throws takes down the whole traversal, so one unusual
+    // node would break search for the entire board. Skip it instead.
     const matches = figma.currentPage.findAll((node) => {
-      if (wanted && !wanted.has(node.type)) return false;
-      if (node.name.toLowerCase().indexOf(query) !== -1) return true;
-      const text = textOf(node);
-      return text !== undefined && text.toLowerCase().indexOf(query) !== -1;
+      try {
+        if (wanted && !wanted.has(node.type)) return false;
+        // Nodes we cannot hand back an id for are useless to the caller.
+        if (!asString(node.id)) return false;
+
+        const name = asString(node.name);
+        if (name && name.toLowerCase().indexOf(query) !== -1) return true;
+
+        const text = textOf(node);
+        return text !== undefined && text.toLowerCase().indexOf(query) !== -1;
+      } catch {
+        return false;
+      }
     });
 
     const slice = matches.slice(0, limit);
@@ -628,16 +735,17 @@ const handlers: Record<string, Handler> = {
     const created: NodeSummary[] = [];
 
     for (const item of params.items as Params[]) {
-      const sticky = figma.createSticky();
-      if (item.wide) sticky.isWideWidth = true;
-      sticky.authorVisible = false;
-      sticky.fills = [solidPaint(item.color ?? "yellow")];
+      const sticky = await building(figma.createSticky(), async (node) => {
+        if (item.wide) node.isWideWidth = true;
+        node.authorVisible = false;
+        node.fills = [solidPaint(item.color ?? "yellow")];
 
-      const spot = resolveSpot(item.x, item.y, sticky.width, sticky.height);
-      place(sticky, item.parentId, spot.x, spot.y);
+        const spot = resolveSpot(item.parentId, item.x, item.y, node.width, node.height);
+        place(node, item.parentId, spot.x, spot.y);
 
-      await withFontRetry(() => {
-        sticky.text.characters = item.text ?? "";
+        await withFontRetry(() => {
+          node.text.characters = item.text ?? "";
+        });
       });
       created.push(serialize(sticky, 0));
     }
@@ -650,19 +758,20 @@ const handlers: Record<string, Handler> = {
     const created: NodeSummary[] = [];
 
     for (const item of params.items as Params[]) {
-      const shape = figma.createShapeWithText();
-      shape.shapeType = (item.shapeType ?? "ROUNDED_RECTANGLE") as ShapeWithTextNode["shapeType"];
-      if (item.color) shape.fills = [solidPaint(item.color)];
+      const shape = await building(figma.createShapeWithText(), async (node) => {
+        node.shapeType = (item.shapeType ?? "ROUNDED_RECTANGLE") as ShapeWithTextNode["shapeType"];
+        if (item.color) node.fills = [solidPaint(item.color)];
 
-      const width: number = item.width ?? 200;
-      const height: number = item.height ?? 120;
-      shape.resize(width, height);
+        const width: number = item.width ?? 200;
+        const height: number = item.height ?? 120;
+        node.resize(width, height);
 
-      const spot = resolveSpot(item.x, item.y, width, height);
-      place(shape, item.parentId, spot.x, spot.y);
+        const spot = resolveSpot(item.parentId, item.x, item.y, width, height);
+        place(node, item.parentId, spot.x, spot.y);
 
-      await withFontRetry(() => {
-        shape.text.characters = item.text ?? "";
+        await withFontRetry(() => {
+          node.text.characters = item.text ?? "";
+        });
       });
       created.push(serialize(shape, 0));
     }
@@ -675,20 +784,21 @@ const handlers: Record<string, Handler> = {
     const created: NodeSummary[] = [];
 
     for (const item of params.items as Params[]) {
-      const text = figma.createText();
-      text.fontSize = item.fontSize ?? 24;
-      await withFontRetry(() => {
-        text.characters = item.text ?? "";
+      const text = await building(figma.createText(), async (node) => {
+        node.fontSize = item.fontSize ?? 24;
+        await withFontRetry(() => {
+          node.characters = item.text ?? "";
+        });
+        if (item.color) node.fills = [solidPaint(item.color)];
+
+        if (typeof item.width === "number") {
+          node.textAutoResize = "HEIGHT";
+          node.resize(item.width, node.height);
+        }
+
+        const spot = resolveSpot(item.parentId, item.x, item.y, node.width, node.height);
+        place(node, item.parentId, spot.x, spot.y);
       });
-      if (item.color) text.fills = [solidPaint(item.color)];
-
-      if (typeof item.width === "number") {
-        text.textAutoResize = "HEIGHT";
-        text.resize(item.width, text.height);
-      }
-
-      const spot = resolveSpot(item.x, item.y, text.width, text.height);
-      place(text, item.parentId, spot.x, spot.y);
       created.push(serialize(text, 0));
     }
 
@@ -700,14 +810,15 @@ const handlers: Record<string, Handler> = {
     const created: NodeSummary[] = [];
 
     for (const item of params.items as Params[]) {
-      const block = figma.createCodeBlock();
-      await withFontRetry(() => {
-        block.code = item.code ?? "";
-      });
-      block.codeLanguage = (item.language ?? "PLAINTEXT") as CodeBlockNode["codeLanguage"];
+      const block = await building(figma.createCodeBlock(), async (node) => {
+        await withFontRetry(() => {
+          node.code = item.code ?? "";
+        });
+        node.codeLanguage = (item.language ?? "PLAINTEXT") as CodeBlockNode["codeLanguage"];
 
-      const spot = resolveSpot(item.x, item.y, block.width, block.height);
-      place(block, item.parentId, spot.x, spot.y);
+        const spot = resolveSpot(item.parentId, item.x, item.y, node.width, node.height);
+        place(node, item.parentId, spot.x, spot.y);
+      });
       created.push(serialize(block, 0));
     }
 
@@ -726,7 +837,7 @@ const handlers: Record<string, Handler> = {
       section.resizeWithoutConstraints(width, height);
       if (item.color) section.fills = [solidPaint(item.color)];
 
-      const spot = resolveSpot(item.x, item.y, width, height);
+      const spot = resolveSpot(undefined, item.x, item.y, width, height);
       place(section, undefined, spot.x, spot.y);
       created.push(serialize(section, 0));
     }
@@ -756,7 +867,7 @@ const handlers: Record<string, Handler> = {
         }
       }
 
-      const spot = resolveSpot(item.x, item.y, table.width, table.height);
+      const spot = resolveSpot(item.parentId, item.x, item.y, table.width, table.height);
       place(table, item.parentId, spot.x, spot.y);
       created.push(serialize(table, 0));
     }
@@ -806,7 +917,7 @@ const handlers: Record<string, Handler> = {
     // Translate the pre-computed layout to its final home on the board.
     const outerWidth = bounds.width + (wrap ? padding * 2 : 0);
     const outerHeight = bounds.height + (wrap ? padding * 2 + titleSpace : 0);
-    const spot = resolveSpot(params.x, params.y, outerWidth, outerHeight);
+    const spot = resolveSpot(undefined, params.x, params.y, outerWidth, outerHeight);
 
     let sectionId: string | undefined;
     let parentId: string | undefined;
@@ -1068,7 +1179,7 @@ figma.ui.onmessage = async (message: Params) => {
 
 // The user can switch pages while we are attached; keep the server in step.
 figma.on("currentpagechange", () => {
-  flow = null;
+  flows.clear();
   figma.ui.postMessage({ type: "context", context: describeContext(), pluginVersion: PLUGIN_VERSION });
 });
 

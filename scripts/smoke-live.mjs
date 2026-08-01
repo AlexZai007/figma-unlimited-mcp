@@ -127,7 +127,13 @@ try {
   if (!board) throw new Error("The plugin never connected.");
 
   console.log(`\nConnected: "${board.fileName}" / ${board.pageName} (${board.editorType})`);
-  console.log(`${board.nodeCount} nodes on the page\n`);
+  console.log(`${board.nodeCount} nodes on the page`);
+  const byType = Object.entries(board.nodeCountsByType ?? {})
+    .sort((a, b) => b[1] - a[1])
+    .map(([type, count]) => `${type}:${count}`)
+    .join(" ");
+  if (byType) console.log(byType);
+  console.log("");
 
   if (board.editorType !== "figjam") {
     console.log("⚠️  This is not a FigJam board. Creation will fail.\n");
