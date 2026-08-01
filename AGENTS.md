@@ -23,56 +23,42 @@ Everything else you can do.
 
 ## Install
 
-### Step 1 — register the MCP server
-
-Claude Code:
+### Step 1 — run the installer
 
 ```bash
-claude mcp add figma-unlimited -- npx -y figma-unlimited-mcp
+npx figma-unlimited-mcp install
 ```
 
-Any other MCP client — merge into its config file:
+It registers the server with Claude Code, prints the config block for every
+other MCP client, and reveals the plugin manifest in Finder. Capture the
+manifest path it prints — you need it for step 2.
 
-```json
-{
-  "mcpServers": {
-    "figma-unlimited": {
-      "command": "npx",
-      "args": ["-y", "figma-unlimited-mcp"]
-    }
-  }
-}
-```
+Use `--print` to see the steps without changing anything.
 
-### Step 2 — find the plugin manifest
+### Step 2 — hand this to the user
 
-```bash
-npx figma-unlimited-mcp --plugin-path
-```
-
-This prints an absolute path to `manifest.json`. Capture it — you need it for the next step.
-
-### Step 3 — hand these instructions to the user
-
-Give them the real path from step 2, not a placeholder:
+Give them the real path from step 1, not a placeholder:
 
 > In the **Figma desktop app** (not the browser):
 >
 > 1. Open a FigJam board.
 > 2. Menu → Plugins → Development → **Import plugin from manifest…**
-> 3. Choose: `<the path from step 2>`
+> 3. Choose: `<the path from step 1>`
 > 4. Then run Plugins → Development → **Figma Unlimited MCP** and leave the window open.
-> 5. Tell me when the status dot is green.
+> 5. Tell me when the status says Connected.
 
-### Step 4 — verify
+### Step 3 — verify
 
 ```bash
 curl -s http://127.0.0.1:3055/health
 ```
 
-`{"connected": true, ...}` means the plugin is attached. If the request fails entirely, the MCP server is not running — check that your client actually started it.
+`{"connected": true, ...}` means the plugin is attached. If the request fails
+entirely, the MCP server is not running — check that your client actually
+started it.
 
-You can also just call `get_board_info`. If it reports no plugin is connected, go back to step 3.
+You can also just call `get_board_info`. If it reports no plugin is connected,
+go back to step 2.
 
 ---
 

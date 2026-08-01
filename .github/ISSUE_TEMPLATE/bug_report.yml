@@ -1,0 +1,55 @@
+name: Bug report
+description: Something does not work
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Most problems are one of the cases in
+        [docs/TROUBLESHOOTING.md](../../blob/main/docs/TROUBLESHOOTING.md) —
+        worth a look first.
+
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you asked for, and what you got instead.
+    validations:
+      required: true
+
+  - type: textarea
+    id: health
+    attributes:
+      label: Bridge health
+      description: Output of `curl -s http://127.0.0.1:3055/health` while the server is running.
+      render: json
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Output of `npx figma-unlimited-mcp --version`.
+    validations:
+      required: true
+
+  - type: input
+    id: client
+    attributes:
+      label: MCP client
+      description: Claude Code, Cursor, Claude Desktop, …
+    validations:
+      required: true
+
+  - type: textarea
+    id: activity
+    attributes:
+      label: Plugin activity log
+      description: The Activity list in the plugin window, if there is anything in it.
+
+  - type: input
+    id: os
+    attributes:
+      label: OS and Node version
+      placeholder: macOS 15.3, Node 20.12

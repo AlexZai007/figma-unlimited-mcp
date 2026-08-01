@@ -64,6 +64,8 @@ export class Bridge {
   readonly #pending = new Map<string, PendingCommand>();
 
   #http: Server[] = [];
+  /** Set when the bridge could not bind; every invoke reports it. */
+  #unavailable: string | null = null;
   #wss: WebSocketServer | null = null;
   #connection: Connection | null = null;
   #heartbeat: NodeJS.Timeout | null = null;
@@ -73,6 +75,17 @@ export class Bridge {
       commandTimeoutMs: DEFAULT_COMMAND_TIMEOUT_MS,
       ...options,
     };
+  }
+
+  /**
+   * Records that the bridge is not usable, without taking the process down.
+   *
+   * A server that exits because a port is busy shows up in an MCP client as an
+   * opaque "connection closed". Staying up and failing every tool with the real
+   * reason is far more useful: the agent can read it and tell the user.
+   */
+  disable(reason: string): void {
+    this.#unavailable = reason;
   }
 
   /** True when a plugin window is currently attached. */
@@ -201,6 +214,8 @@ export class Bridge {
     command: string,
     params: Record<string, unknown> = {},
   ): Promise<T> {
+    if (this.#unavailable) throw new BridgeError(this.#unavailable);
+
     const connection = this.#connection;
     if (!connection) {
       throw new BridgeError(

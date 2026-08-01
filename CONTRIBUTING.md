@@ -11,7 +11,11 @@ npm run verify
 
 `npm run verify` runs typecheck, build, and tests — the same three things CI runs.
 
-Then import `plugin/manifest.json` from your clone into the Figma desktop app: **Plugins → Development → Import plugin from manifest…**
+Then import `plugin/manifest.json` **from your clone** into the Figma desktop app:
+**Plugins → Development → Import plugin from manifest…**
+
+If you had the published package installed, remove that plugin first — two
+entries both pointing at port 3055 is a confusing way to spend an afternoon.
 
 ## The loop
 

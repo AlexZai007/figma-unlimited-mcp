@@ -17,10 +17,13 @@ automated suite could not have caught any of it, because it mocks Figma.
 - `create_code_blocks` failed on an unloaded `Source Code Pro Medium` — FigJam sets code blocks in Source Code Pro, not Inter. That face is preloaded now, and every text write goes through `withFontRetry()`, which parses the wanted font out of Figma's own error message and retries once.
 - `find_nodes` crashed the whole traversal on `undefined.toLowerCase()`: table cells carry no `name`. The predicate now narrows every property to a string, skips nodes with no id, and swallows per-node errors.
 - Content created with a section's `parentId` landed outside that section, because a single global placement cursor knew nothing about where the section was. There is now one cursor per destination; a section's starts inside its frame and wraps at its width.
+- The server exited when port 3055 was already held, which an MCP client reports as an opaque "connection closed" — the user learns nothing. It now stays up and fails every tool call with the actual reason, so the agent can read it out.
+- `install` run from a git checkout registered `npx figma-unlimited-mcp`, pointing the client at the registry instead of the build in front of it. It now detects a working copy and registers that.
 - A `create_*` that failed partway left a half-built node on the board. Every create runs through `building()`, which removes the node if a later step throws.
 
 ### Added
 
+- `figma-unlimited-mcp install` — registers the server with Claude Code, prints the config for every other client, and reveals the plugin manifest in Finder. It cannot import the plugin for you; that is a GUI action Figma exposes no CLI for, and the command says so rather than pretending otherwise.
 - `create_demo_board` — builds the whole demo board from a single tool call, so an agent can run it in a session that already owns the bridge. The CLI script is now a thin wrapper over the same tool, which keeps one source of truth for the content.
 - `scripts/smoke-live.mjs` (`npm run smoke`) — exercises every tool against a real board through the real MCP transport. Read-only by default; `--write` creates content inside disposable sections, `--clean` removes them.
 

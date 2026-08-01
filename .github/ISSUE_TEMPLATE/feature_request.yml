@@ -1,0 +1,24 @@
+name: Feature request
+description: Suggest a tool or capability
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do
+      description: The task, not the solution — it often has a shorter path.
+    validations:
+      required: true
+
+  - type: textarea
+    id: idea
+    attributes:
+      label: What you had in mind
+      description: A new tool, a parameter, different behaviour.
+
+  - type: checkboxes
+    id: scope
+    attributes:
+      label: Scope
+      options:
+        - label: This is about FigJam (Design and Slides are already on the roadmap)

@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="320" viewBox="0 0 1200 320" role="img" aria-label="figma-unlimited-mcp — drive FigJam from your AI agent, without Figma's call quota">
+  <title>figma-unlimited-mcp</title>
+
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#14161a"/>
+      <stop offset="100%" stop-color="#0b0c0e"/>
+    </linearGradient>
+    <linearGradient id="rule" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#2c3138"/>
+      <stop offset="100%" stop-color="#2c313800"/>
+    </linearGradient>
+    <style>
+      .sans { font-family: "Inter", "Helvetica Neue", Helvetica, Arial, sans-serif; }
+      .mono { font-family: "SFMono-Regular", Menlo, Consolas, monospace; }
+    </style>
+  </defs>
+
+  <rect width="1200" height="320" fill="url(#bg)"/>
+
+  <!-- FigJam-flavoured dot grid, the texture of the canvas this drives -->
+  <g fill="#ffffff" opacity="0.05">
+    <g id="dots">
+      <circle cx="20" cy="20" r="1.4"/><circle cx="60" cy="20" r="1.4"/><circle cx="100" cy="20" r="1.4"/>
+      <circle cx="140" cy="20" r="1.4"/><circle cx="180" cy="20" r="1.4"/><circle cx="220" cy="20" r="1.4"/>
+      <circle cx="260" cy="20" r="1.4"/><circle cx="300" cy="20" r="1.4"/><circle cx="340" cy="20" r="1.4"/>
+      <circle cx="380" cy="20" r="1.4"/><circle cx="420" cy="20" r="1.4"/><circle cx="460" cy="20" r="1.4"/>
+      <circle cx="500" cy="20" r="1.4"/><circle cx="540" cy="20" r="1.4"/><circle cx="580" cy="20" r="1.4"/>
+      <circle cx="620" cy="20" r="1.4"/><circle cx="660" cy="20" r="1.4"/><circle cx="700" cy="20" r="1.4"/>
+      <circle cx="740" cy="20" r="1.4"/><circle cx="780" cy="20" r="1.4"/><circle cx="820" cy="20" r="1.4"/>
+      <circle cx="860" cy="20" r="1.4"/><circle cx="900" cy="20" r="1.4"/><circle cx="940" cy="20" r="1.4"/>
+      <circle cx="980" cy="20" r="1.4"/><circle cx="1020" cy="20" r="1.4"/><circle cx="1060" cy="20" r="1.4"/>
+      <circle cx="1100" cy="20" r="1.4"/><circle cx="1140" cy="20" r="1.4"/><circle cx="1180" cy="20" r="1.4"/>
+    </g>
+    <use href="#dots" y="40"/><use href="#dots" y="80"/><use href="#dots" y="120"/>
+    <use href="#dots" y="160"/><use href="#dots" y="200"/><use href="#dots" y="240"/>
+    <use href="#dots" y="280"/>
+  </g>
+
+  <!-- Wordmark -->
+  <text x="72" y="118" class="mono" font-size="46" font-weight="700" fill="#ffffff" letter-spacing="-1">
+    figma<tspan fill="#8b93a1">-</tspan>unlimited<tspan fill="#8b93a1">-</tspan>mcp
+  </text>
+
+  <text x="74" y="160" class="sans" font-size="19" fill="#aeb6c2">
+    Drive FigJam from your AI agent — through a local plugin, not Figma's API.
+  </text>
+
+  <rect x="72" y="188" width="620" height="1" fill="url(#rule)"/>
+
+  <!-- The claim, stated as the before/after it actually is -->
+  <g class="mono" font-size="15">
+    <text x="72" y="228" fill="#6b7280">Figma MCP, Starter plan</text>
+    <text x="72" y="256" fill="#f87171" font-size="21" font-weight="700">6 calls / month</text>
+
+    <text x="330" y="252" fill="#4b5563" font-size="24">→</text>
+
+    <text x="392" y="228" fill="#6b7280">Plugin API</text>
+    <text x="392" y="256" fill="#4ade80" font-size="21" font-weight="700">no quota at all</text>
+  </g>
+
+  <!-- A small graph, echoing what the tool builds -->
+  <g transform="translate(770, 74)">
+    <g stroke="#3f4650" stroke-width="2" fill="none" stroke-linecap="round">
+      <path d="M76 32 H148"/>
+      <path d="M76 32 C112 32 112 96 148 96"/>
+      <path d="M76 32 C112 32 112 160 148 160"/>
+      <path d="M224 32 C260 32 260 96 296 96"/>
+      <path d="M224 96 H296"/>
+      <path d="M224 160 C260 160 260 96 296 96"/>
+    </g>
+
+    <rect x="0" y="10" width="76" height="44" rx="10" fill="#1d2127" stroke="#3f4650" stroke-width="2"/>
+    <text x="38" y="37" class="sans" font-size="12" fill="#c9d0da" text-anchor="middle">agent</text>
+
+    <rect x="148" y="10" width="76" height="44" rx="10" fill="#1d2127" stroke="#5b6472" stroke-width="2"/>
+    <rect x="148" y="74" width="76" height="44" rx="10" fill="#1d2127" stroke="#5b6472" stroke-width="2"/>
+    <rect x="148" y="138" width="76" height="44" rx="10" fill="#1d2127" stroke="#5b6472" stroke-width="2"/>
+
+    <rect x="296" y="74" width="88" height="44" rx="10" fill="#132318" stroke="#2f6b41" stroke-width="2"/>
+    <text x="340" y="101" class="sans" font-size="12" fill="#7ee2a0" text-anchor="middle">FigJam</text>
+  </g>
+
+  <text x="72" y="292" class="mono" font-size="12" fill="#4b5563">MIT · Node 18.17+ · Figma desktop</text>
+</svg>

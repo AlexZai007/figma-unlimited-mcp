@@ -17,6 +17,7 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { Bridge } from "./bridge.js";
 import { log } from "./logger.js";
 import { DEFAULT_HOST, DEFAULT_HOSTS, DEFAULT_PORT } from "./protocol.js";
+import { runInstall } from "./install.js";
 import { registerAllTools } from "./tools/index.js";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -45,7 +46,8 @@ const HELP = `figma-unlimited-mcp v${VERSION}
   plugin, so it never touches Figma's REST or Dev Mode call quotas.
 
 Usage
-  figma-unlimited-mcp [options]
+  figma-unlimited-mcp            Run the MCP server (your client does this for you).
+  figma-unlimited-mcp install    Set everything up, then tell you the one manual step.
 
 Options
   --port <number>    Bridge port (default ${DEFAULT_PORT}). Must match the plugin manifest.
@@ -53,6 +55,7 @@ Options
                      (${DEFAULT_HOSTS.join(" and ")}).
   --token <secret>   Require the plugin to present this shared secret.
   --plugin-path      Print the path to the plugin manifest and exit.
+  --print            With "install": show the steps without changing anything.
   --version          Print the version and exit.
   --help             Show this message.
 
@@ -66,7 +69,19 @@ The server speaks MCP over stdio, so run it from an MCP client rather than by
 hand. Health check while it runs: curl http://127.0.0.1:${DEFAULT_PORT}/health
 `;
 
+const MANIFEST_PATH = resolve(PACKAGE_ROOT, "plugin", "manifest.json");
+
 function parseArgs(argv: string[]): CliOptions {
+  if (argv[0] === "install") {
+    runInstall({
+      manifestPath: MANIFEST_PATH,
+      version: VERSION,
+      packageRoot: PACKAGE_ROOT,
+      printOnly: argv.includes("--print"),
+    });
+    process.exit(0);
+  }
+
   const options: CliOptions = {
     hosts: process.env.FIGMA_MCP_HOST ? [process.env.FIGMA_MCP_HOST] : DEFAULT_HOSTS,
     port: Number(process.env.FIGMA_MCP_PORT ?? DEFAULT_PORT),
@@ -87,7 +102,7 @@ function parseArgs(argv: string[]): CliOptions {
         process.exit(0);
         break;
       case "--plugin-path":
-        process.stdout.write(`${resolve(PACKAGE_ROOT, "plugin", "manifest.json")}\n`);
+        process.stdout.write(`${MANIFEST_PATH}\n`);
         process.exit(0);
         break;
       case "--port": {
@@ -136,8 +151,12 @@ async function main(): Promise<void> {
   try {
     await bridge.start();
   } catch (error) {
-    log.error(error instanceof Error ? error.message : String(error));
-    process.exit(1);
+    // Do not exit: an MCP client reports a dead server as "connection closed",
+    // which tells the user nothing. Stay up and hand them the real reason the
+    // first time they call a tool.
+    const reason = error instanceof Error ? error.message : String(error);
+    log.error(reason);
+    bridge.disable(reason);
   }
 
   const server = new McpServer(
