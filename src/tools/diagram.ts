@@ -159,7 +159,21 @@ export function registerDiagramTools(server: McpServer, bridge: Bridge): void {
       },
     },
     async (args) =>
-      guard(async () => {
+      guard(async () => jsonResult(await buildDiagram(bridge, args as DiagramArgs))),
+  );
+}
+
+/**
+ * Validates, lays out and builds a diagram.
+ *
+ * Exported because `create_demo_board` composes several diagrams and must go
+ * through exactly the same path — a demo that exercised different code than the
+ * real tool would prove nothing.
+ */
+export async function buildDiagram(
+  bridge: Bridge,
+  args: DiagramArgs,
+): Promise<Record<string, unknown>> {
         const {
           nodes,
           edges,
@@ -247,13 +261,11 @@ export function registerDiagramTools(server: McpServer, bridge: Bridge): void {
           sectionTitleSpace: SECTION_TITLE_SPACE,
         });
 
-        return jsonResult({
+  return {
           ...result,
           layoutBounds: layout.bounds,
           skippedEdges: danglingEdges.map((e) => `${e.from} -> ${e.to}`),
-        });
-      }),
-  );
+  };
 }
 
 interface DiagramArgs {

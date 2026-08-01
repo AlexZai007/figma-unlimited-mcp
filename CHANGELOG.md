@@ -21,6 +21,7 @@ automated suite could not have caught any of it, because it mocks Figma.
 
 ### Added
 
+- `create_demo_board` — builds the whole demo board from a single tool call, so an agent can run it in a session that already owns the bridge. The CLI script is now a thin wrapper over the same tool, which keeps one source of truth for the content.
 - `scripts/smoke-live.mjs` (`npm run smoke`) — exercises every tool against a real board through the real MCP transport. Read-only by default; `--write` creates content inside disposable sections, `--clean` removes them.
 
 ### Roadmap

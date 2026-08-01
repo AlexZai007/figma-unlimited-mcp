@@ -184,6 +184,7 @@ describe("figma-unlimited-mcp end to end", () => {
       "arrange_nodes",
       "create_code_blocks",
       "create_connectors",
+      "create_demo_board",
       "create_diagram",
       "create_sections",
       "create_shapes",

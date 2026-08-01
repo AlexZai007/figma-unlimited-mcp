@@ -1,6 +1,6 @@
 # Tool reference
 
-18 tools. None of them count against Figma's REST or Dev Mode quotas.
+19 tools. None of them count against Figma's REST or Dev Mode quotas.
 
 Conventions used throughout:
 
@@ -171,6 +171,20 @@ The first row reads as a header. Max 20 tables per call.
 Caps: `NONE`, `ARROW_LINES`, `ARROW_EQUILATERAL`, `TRIANGLE_FILLED`, `DIAMOND_FILLED`, `CIRCLE_FILLED`.
 
 Returns `{ created, failed }`; endpoints that do not resolve land in `failed` instead of aborting the batch.
+
+---
+
+## `create_demo_board`
+
+| Parameter | Type | Default   | Notes                                              |
+| --------- | ---- | --------- | -------------------------------------------------- |
+| `mode`    | enum | `build`   | `build` creates the board, `clean` removes it again. |
+
+Builds a complete architecture review board — six panels, about 200 nodes — in
+one call. Use it to show what the server can do, or to check that a fresh
+install works end to end.
+
+Everything it creates is tagged, so `clean` removes the demo and nothing else.
 
 ---
 

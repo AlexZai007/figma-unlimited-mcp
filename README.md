@@ -106,6 +106,27 @@ You only do this once. The plugin then lives under **Plugins → Development →
 
 > The plugin window must stay open. Closing it ends the session — the socket lives in the plugin's UI iframe, and Figma tears that down with the window.
 
+## See it work
+
+Open a blank FigJam board, run the plugin, then tell your agent:
+
+> use figma-unlimited, run the demo
+
+It calls `create_demo_board` once and you get a full architecture review — a
+system diagram, a request lifecycle, an incident runbook, a service catalog, config
+snippets, review stickies and a legend. **196 nodes in 0.7 seconds.**
+
+`use figma-unlimited, clean up the demo` removes it again; everything it creates is
+tagged, so nothing else on the board is touched.
+
+From a terminal instead — note this needs port 3055 free, so no MCP client may be
+running:
+
+```bash
+npm run demo
+npm run demo -- --clean
+```
+
 ## Example
 
 > "Map our checkout flow on this board: cart, address, payment, confirmation. Mark the payment step red because it is the one that fails."
@@ -119,6 +140,7 @@ The agent calls `create_diagram` once, gets a laid-out and connected flowchart, 
 | `get_board_info`                                            | File, page, node counts, content bounds, viewport, selection    |
 | `list_nodes` / `get_node` / `find_nodes` / `get_selection`   | Read the board                                                  |
 | `export_image`                                              | Render to PNG so the agent can see what it made                 |
+| `create_demo_board`                                         | Build the whole demo board — one call, ~200 nodes               |
 | `create_diagram`                                            | Build a whole laid-out, connected diagram in one call           |
 | `create_stickies` / `create_shapes` / `create_texts`         | Core FigJam content                                             |
 | `create_sections` / `create_tables` / `create_code_blocks`   | Structure and detail                                            |

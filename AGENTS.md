@@ -78,6 +78,15 @@ You can also just call `get_board_info`. If it reports no plugin is connected, g
 
 ## Using the tools
 
+### Showing what this can do
+
+If the user asks for a demo, or you want to prove a fresh install works, call
+`create_demo_board`. One call builds roughly 200 nodes across six panels in
+under a second. `mode: "clean"` removes it again.
+
+Do not build the demo by hand out of individual create calls — the tool exists
+precisely so you do not have to.
+
 ### Start by orienting yourself
 
 Call `get_board_info` first. It confirms the plugin is attached and tells you the board name, what is already on it, where the content bounds are, and where the user is looking.
