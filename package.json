@@ -1,6 +1,6 @@
 {
   "name": "figma-unlimited-mcp",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "MCP server that lets an AI agent read and edit FigJam boards through a local Figma plugin \u2014 no REST or Dev Mode quotas.",
   "keywords": [
     "mcp",

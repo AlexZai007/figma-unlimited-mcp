@@ -10,8 +10,8 @@
  */
 
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
-import { platform } from "node:os";
+import { copyFileSync, existsSync, mkdirSync } from "node:fs";
+import { homedir, platform } from "node:os";
 import { resolve } from "node:path";
 
 const RESET = "\x1b[0m";
@@ -21,12 +21,54 @@ const green = (s: string) => `\x1b[32m${s}${RESET}`;
 const yellow = (s: string) => `\x1b[33m${s}${RESET}`;
 
 export interface InstallOptions {
-  manifestPath: string;
   version: string;
   /** Root of this installation, used to tell a clone from a published package. */
   packageRoot: string;
   /** Only print instructions; change nothing and open nothing. */
   printOnly: boolean;
+}
+
+/** Where the plugin is kept so Figma can rely on the path forever. */
+const STABLE_HOME = resolve(homedir(), ".figma-unlimited-mcp");
+
+/** True when this copy is a git checkout rather than an installed package. */
+function isCheckout(packageRoot: string): boolean {
+  return (
+    existsSync(resolve(packageRoot, "src")) && existsSync(resolve(packageRoot, ".git"))
+  );
+}
+
+/**
+ * Returns the manifest path to hand to Figma, copying the plugin somewhere
+ * permanent first when that is needed.
+ *
+ * Figma stores the absolute path of an imported plugin and reads it from disk
+ * on every run. Pointing it inside npx's cache works exactly until that cache
+ * is pruned or the package version changes, at which point the plugin dies with
+ * "local file is missing" and the user has no idea why. So an installed package
+ * gets copied to a stable location in the home directory; upgrading and
+ * re-running `install` refreshes it in place, with nothing to re-import.
+ *
+ * A git checkout is left alone: contributors want their own build, and want
+ * `npm run build:plugin` to take effect without copying anything.
+ */
+export function resolvePluginManifest(packageRoot: string): {
+  path: string;
+  copied: boolean;
+} {
+  const inPackage = resolve(packageRoot, "plugin");
+  if (isCheckout(packageRoot)) {
+    return { path: resolve(inPackage, "manifest.json"), copied: false };
+  }
+
+  const dest = resolve(STABLE_HOME, "plugin");
+  mkdirSync(resolve(dest, "dist"), { recursive: true });
+
+  for (const file of ["manifest.json", "dist/code.js", "dist/ui.html"]) {
+    copyFileSync(resolve(inPackage, file), resolve(dest, file));
+  }
+
+  return { path: resolve(dest, "manifest.json"), copied: true };
 }
 
 /**
@@ -37,10 +79,7 @@ export interface InstallOptions {
  * version, or nothing at all. A working copy registers its own build instead.
  */
 function launchCommand(packageRoot: string): { command: string; args: string[]; label: string } {
-  const isCheckout = existsSync(resolve(packageRoot, "src")) &&
-    existsSync(resolve(packageRoot, ".git"));
-
-  if (isCheckout) {
+  if (isCheckout(packageRoot)) {
     const entry = resolve(packageRoot, "dist", "index.js");
     return { command: "node", args: [entry], label: `node ${entry}` };
   }
@@ -78,8 +117,9 @@ function registerWithClaudeCode(launch: {
 }
 
 export function runInstall(options: InstallOptions): void {
-  const { manifestPath, version, packageRoot, printOnly } = options;
+  const { version, packageRoot, printOnly } = options;
   const launch = launchCommand(packageRoot);
+  const plugin = resolvePluginManifest(packageRoot);
   const clientConfig = {
     mcpServers: {
       "figma-unlimited": { command: launch.command, args: launch.args },
@@ -135,11 +175,17 @@ export function runInstall(options: InstallOptions): void {
   out("     b. Menu → Plugins → Development → Import plugin from manifest…");
   out(`     c. Choose this file:`);
   out();
-  out(`        ${bold(manifestPath)}`);
+  out(`        ${bold(plugin.path)}`);
+
+  if (plugin.copied) {
+    out();
+    out(dim("   Kept outside the npm cache on purpose: Figma remembers this path"));
+    out(dim("   and reads it on every run, so upgrading will not break the plugin."));
+  }
 
   if (!printOnly && platform() === "darwin") {
     try {
-      execFileSync("open", ["-R", manifestPath], { stdio: "ignore" });
+      execFileSync("open", ["-R", plugin.path], { stdio: "ignore" });
       out();
       out(dim("   (revealed in Finder for you)"));
     } catch {

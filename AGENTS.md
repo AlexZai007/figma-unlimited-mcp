@@ -30,8 +30,9 @@ npx figma-unlimited-mcp install
 ```
 
 It registers the server with Claude Code, prints the config block for every
-other MCP client, and reveals the plugin manifest in Finder. Capture the
-manifest path it prints — you need it for step 2.
+other MCP client, and copies the plugin to `~/.figma-unlimited-mcp/plugin/` —
+a path that survives npm cache pruning and upgrades, which the package
+directory does not. Capture the manifest path it prints; you need it for step 2.
 
 Use `--print` to see the steps without changing anything.
 

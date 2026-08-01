@@ -73,7 +73,11 @@ It is not a way around a paywall. A plugin can only ever do what you, the signed
 
 ## Quick start
 
-`npx figma-unlimited-mcp install` registers the server with Claude Code, prints the config block for every other MCP client, and reveals the plugin manifest in Finder. Then, in the **Figma desktop app**:
+`npx figma-unlimited-mcp install` registers the server with Claude Code, prints the config block for every other MCP client, and puts the plugin at a permanent path — `~/.figma-unlimited-mcp/plugin/` — before opening it in Finder.
+
+That path matters. Figma stores the location of an imported plugin and reads it on every run, so pointing it inside npm's cache would break the plugin the moment that cache is pruned or you upgrade. Kept in your home directory, upgrading just refreshes the files in place and there is nothing to re-import.
+
+Then, in the **Figma desktop app**:
 
 1. Open a FigJam board
 2. **Plugins → Development → Import plugin from manifest…** and pick the file it showed you

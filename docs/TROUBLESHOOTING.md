@@ -30,6 +30,23 @@ Shipped manifests are already correct, and `npm run build` fails if an IP litera
 
 ---
 
+## Figma says the plugin's local file is missing
+
+Figma stored an absolute path when the plugin was imported and that file is no
+longer there. It usually means the plugin was imported from inside npm's cache
+or a `node_modules` directory that has since been pruned or replaced.
+
+Re-run the installer and import from the path it gives you:
+
+```bash
+npx figma-unlimited-mcp install
+```
+
+Since 0.1.1 that path is `~/.figma-unlimited-mcp/plugin/manifest.json`, which
+upgrades refresh in place rather than move.
+
+---
+
 ## The plugin never connects
 
 **Is this the desktop app?** Locally developed plugins load their manifest from disk. The browser build cannot do that, and will not show the plugin at all.

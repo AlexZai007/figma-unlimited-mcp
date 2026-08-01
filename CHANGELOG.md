@@ -4,6 +4,13 @@ All notable changes to this project are documented here.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.1]
+
+### Fixed
+
+- `install` pointed Figma at the manifest inside npm's cache. Figma stores that absolute path and reads it on every run, so the plugin would die with "local file is missing" as soon as the cache was pruned or the package upgraded — with nothing explaining why. An installed package now copies the plugin to `~/.figma-unlimited-mcp/plugin/`, which upgrades refresh in place. A git checkout is left alone, so contributors still get their own build.
+- `--plugin-path` reports the same path `install` does, instead of a second one that could disagree with it.
+
 ## [Unreleased]
 
 ### Fixed
@@ -50,5 +57,6 @@ Initial release.
 - Build-time guard that fails if the plugin manifest does not allow the server's default port.
 - End-to-end test suite that runs the real binary against a fake plugin over the real bridge.
 
-[Unreleased]: https://github.com/alexzai007/figma-unlimited-mcp/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/alexzai007/figma-unlimited-mcp/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/alexzai007/figma-unlimited-mcp/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/alexzai007/figma-unlimited-mcp/releases/tag/v0.1.0

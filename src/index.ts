@@ -17,7 +17,7 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { Bridge } from "./bridge.js";
 import { log } from "./logger.js";
 import { DEFAULT_HOST, DEFAULT_HOSTS, DEFAULT_PORT } from "./protocol.js";
-import { runInstall } from "./install.js";
+import { resolvePluginManifest, runInstall } from "./install.js";
 import { registerAllTools } from "./tools/index.js";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -69,12 +69,9 @@ The server speaks MCP over stdio, so run it from an MCP client rather than by
 hand. Health check while it runs: curl http://127.0.0.1:${DEFAULT_PORT}/health
 `;
 
-const MANIFEST_PATH = resolve(PACKAGE_ROOT, "plugin", "manifest.json");
-
 function parseArgs(argv: string[]): CliOptions {
   if (argv[0] === "install") {
     runInstall({
-      manifestPath: MANIFEST_PATH,
       version: VERSION,
       packageRoot: PACKAGE_ROOT,
       printOnly: argv.includes("--print"),
@@ -102,7 +99,8 @@ function parseArgs(argv: string[]): CliOptions {
         process.exit(0);
         break;
       case "--plugin-path":
-        process.stdout.write(`${MANIFEST_PATH}\n`);
+        // Same path `install` reports, so the two never disagree.
+        process.stdout.write(`${resolvePluginManifest(PACKAGE_ROOT).path}\n`);
         process.exit(0);
         break;
       case "--port": {
