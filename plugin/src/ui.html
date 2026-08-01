@@ -1,0 +1,419 @@
+<!--
+  Plugin UI.
+
+  This iframe exists for one reason: it is the only part of a Figma plugin that
+  is allowed to open a network connection. It holds the WebSocket to the local
+  bridge and relays every command down to the sandbox (`code.ts`) and every
+  result back up.
+
+  Placeholders (__PLUGIN_VERSION__, __PROTOCOL_VERSION__, __BRIDGE_PORT__) are
+  substituted by scripts/build-plugin.mjs.
+-->
+<style>
+  :root {
+    --ok: #16a34a;
+    --warn: #d97706;
+    --err: #dc2626;
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  body {
+    margin: 0;
+    padding: 16px;
+    font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--figma-color-text, #1e1e1e);
+    background: var(--figma-color-bg, #ffffff);
+  }
+
+  h1 {
+    margin: 0 0 2px;
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .version {
+    color: var(--figma-color-text-tertiary, #8c8c8c);
+    font-size: 11px;
+    margin-bottom: 14px;
+  }
+
+  .status {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px;
+    border-radius: 6px;
+    background: var(--figma-color-bg-secondary, #f5f5f5);
+    margin-bottom: 12px;
+  }
+
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--err);
+    flex: none;
+  }
+
+  .dot.connected {
+    background: var(--ok);
+  }
+
+  .dot.connecting {
+    background: var(--warn);
+  }
+
+  .status-text {
+    font-weight: 500;
+  }
+
+  .board {
+    color: var(--figma-color-text-secondary, #666);
+    margin-bottom: 12px;
+    word-break: break-word;
+  }
+
+  .row {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+
+  input {
+    flex: 1;
+    min-width: 0;
+    padding: 6px 8px;
+    border: 1px solid var(--figma-color-border, #e6e6e6);
+    border-radius: 5px;
+    background: var(--figma-color-bg, #fff);
+    color: inherit;
+    font: inherit;
+  }
+
+  button {
+    padding: 6px 12px;
+    border: 1px solid var(--figma-color-border, #e6e6e6);
+    border-radius: 5px;
+    background: var(--figma-color-bg, #fff);
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+
+  button:hover {
+    background: var(--figma-color-bg-hover, #f0f0f0);
+  }
+
+  button.primary {
+    background: var(--figma-color-bg-brand, #0d99ff);
+    border-color: transparent;
+    color: var(--figma-color-text-onbrand, #fff);
+  }
+
+  .label {
+    font-size: 11px;
+    color: var(--figma-color-text-tertiary, #8c8c8c);
+    margin-bottom: 4px;
+  }
+
+  .log {
+    height: 150px;
+    overflow-y: auto;
+    padding: 8px 10px;
+    border-radius: 6px;
+    background: var(--figma-color-bg-secondary, #f5f5f5);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10.5px;
+    line-height: 1.6;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+
+  .log-line.err {
+    color: var(--err);
+  }
+
+  .log-line.ok {
+    color: var(--figma-color-text-secondary, #666);
+  }
+
+  .hint {
+    margin-top: 10px;
+    font-size: 10.5px;
+    color: var(--figma-color-text-tertiary, #8c8c8c);
+  }
+</style>
+
+<h1>Figma Unlimited MCP</h1>
+<div class="version">plugin v__PLUGIN_VERSION__ &middot; bridge port __BRIDGE_PORT__</div>
+
+<div class="status">
+  <span class="dot" id="dot"></span>
+  <span class="status-text" id="status">Starting…</span>
+</div>
+
+<div class="board" id="board">&nbsp;</div>
+
+<div class="label">Bridge token (only if the server was started with --token)</div>
+<div class="row">
+  <input id="token" type="password" placeholder="leave empty for the default setup" autocomplete="off" />
+  <button id="save">Save</button>
+</div>
+
+<div class="row">
+  <button class="primary" id="reconnect">Reconnect</button>
+  <button id="clear">Clear log</button>
+</div>
+
+<div class="label">Activity</div>
+<div class="log" id="log"></div>
+
+<div class="hint">
+  Keep this window open while your agent works. Closing it ends the session.
+</div>
+
+<script>
+  "use strict";
+
+  var PROTOCOL_VERSION = __PROTOCOL_VERSION__;
+  var PLUGIN_VERSION = "__PLUGIN_VERSION__";
+  var BRIDGE_URL = "ws://127.0.0.1:__BRIDGE_PORT__/bridge";
+
+  var MAX_LOG_LINES = 200;
+  var RECONNECT_MIN_MS = 1000;
+  var RECONNECT_MAX_MS = 8000;
+
+  var socket = null;
+  var reconnectDelay = RECONNECT_MIN_MS;
+  var reconnectTimer = null;
+  var context = null;
+  var token = "";
+  var halted = false;
+
+  var els = {
+    dot: document.getElementById("dot"),
+    status: document.getElementById("status"),
+    board: document.getElementById("board"),
+    token: document.getElementById("token"),
+    save: document.getElementById("save"),
+    reconnect: document.getElementById("reconnect"),
+    clear: document.getElementById("clear"),
+    log: document.getElementById("log"),
+  };
+
+  /* ---------------------------------------------------------------- utils */
+
+  function toPlugin(message) {
+    parent.postMessage({ pluginMessage: message }, "*");
+  }
+
+  function setStatus(state, text) {
+    els.dot.className = "dot" + (state ? " " + state : "");
+    els.status.textContent = text;
+  }
+
+  function log(text, kind) {
+    var line = document.createElement("div");
+    line.className = "log-line" + (kind ? " " + kind : "");
+    var now = new Date();
+    var stamp =
+      String(now.getHours()).padStart(2, "0") +
+      ":" +
+      String(now.getMinutes()).padStart(2, "0") +
+      ":" +
+      String(now.getSeconds()).padStart(2, "0");
+    line.textContent = stamp + "  " + text;
+    els.log.appendChild(line);
+
+    while (els.log.childNodes.length > MAX_LOG_LINES) {
+      els.log.removeChild(els.log.firstChild);
+    }
+    els.log.scrollTop = els.log.scrollHeight;
+  }
+
+  function describeBoard() {
+    if (!context) return " ";
+    return context.fileName + "  •  " + context.pageName;
+  }
+
+  /* ----------------------------------------------------------- websocket */
+
+  function connect() {
+    if (halted) return;
+    if (socket && (socket.readyState === 0 || socket.readyState === 1)) return;
+
+    setStatus("connecting", "Connecting to the bridge…");
+
+    try {
+      socket = new WebSocket(BRIDGE_URL);
+    } catch (error) {
+      log("Could not open a socket: " + error.message, "err");
+      scheduleReconnect();
+      return;
+    }
+
+    socket.onopen = function () {
+      reconnectDelay = RECONNECT_MIN_MS;
+      var hello = {
+        kind: "hello",
+        protocolVersion: PROTOCOL_VERSION,
+        pluginVersion: PLUGIN_VERSION,
+        context: context || {
+          fileName: "unknown",
+          editorType: "figjam",
+          pageId: "",
+          pageName: "",
+        },
+      };
+      if (token) hello.token = token;
+      socket.send(JSON.stringify(hello));
+    };
+
+    socket.onmessage = function (event) {
+      var message;
+      try {
+        message = JSON.parse(event.data);
+      } catch (error) {
+        return;
+      }
+      handleServerMessage(message);
+    };
+
+    socket.onclose = function () {
+      if (halted) return;
+      setStatus("", "Disconnected");
+      scheduleReconnect();
+    };
+
+    socket.onerror = function () {
+      // `onclose` always follows; the reconnect is handled there.
+    };
+  }
+
+  function handleServerMessage(message) {
+    switch (message.kind) {
+      case "welcome":
+        setStatus("connected", "Connected to server v" + message.serverVersion);
+        log("Bridge connected.", "ok");
+        return;
+
+      case "reject":
+        halted = true;
+        setStatus("", "Rejected");
+        log("Rejected: " + message.reason, "err");
+        return;
+
+      case "ping":
+        send({ kind: "pong" });
+        return;
+
+      case "command":
+        log("→ " + message.command);
+        toPlugin({
+          type: "invoke",
+          id: message.id,
+          command: message.command,
+          params: message.params,
+        });
+        return;
+    }
+  }
+
+  function send(message) {
+    if (socket && socket.readyState === 1) socket.send(JSON.stringify(message));
+  }
+
+  function scheduleReconnect() {
+    if (halted || reconnectTimer) return;
+    log("Retrying in " + Math.round(reconnectDelay / 1000) + "s…");
+    reconnectTimer = setTimeout(function () {
+      reconnectTimer = null;
+      reconnectDelay = Math.min(reconnectDelay * 2, RECONNECT_MAX_MS);
+      connect();
+    }, reconnectDelay);
+  }
+
+  /* ------------------------------------------------------- sandbox relay */
+
+  window.onmessage = function (event) {
+    var message = event.data && event.data.pluginMessage;
+    if (!message) return;
+
+    switch (message.type) {
+      case "ready":
+      case "context":
+        context = message.context;
+        els.board.textContent = describeBoard();
+        if (message.type === "context") send({ kind: "context", context: context });
+        return;
+
+      case "settings":
+        token = (message.settings && message.settings.token) || "";
+        els.token.value = token;
+        connect();
+        return;
+
+      case "settings-saved":
+        log("Token saved.", "ok");
+        restart();
+        return;
+
+      case "result":
+        send({
+          kind: "result",
+          id: message.id,
+          ok: message.ok,
+          result: message.result,
+          error: message.error,
+        });
+        if (!message.ok) log("✗ " + message.error, "err");
+        return;
+    }
+  };
+
+  function restart() {
+    halted = false;
+    reconnectDelay = RECONNECT_MIN_MS;
+    if (reconnectTimer) {
+      clearTimeout(reconnectTimer);
+      reconnectTimer = null;
+    }
+    if (socket) {
+      socket.onclose = null;
+      try {
+        socket.close();
+      } catch (error) {
+        /* already closed */
+      }
+      socket = null;
+    }
+    connect();
+  }
+
+  /* ----------------------------------------------------------- controls */
+
+  els.save.onclick = function () {
+    token = els.token.value.trim();
+    toPlugin({ type: "set-settings", settings: { token: token } });
+  };
+
+  els.reconnect.onclick = function () {
+    log("Manual reconnect.");
+    restart();
+  };
+
+  els.clear.onclick = function () {
+    els.log.textContent = "";
+  };
+
+  /* -------------------------------------------------------------- start */
+
+  toPlugin({ type: "get-context" });
+  toPlugin({ type: "get-settings" });
+  setStatus("connecting", "Waiting for the bridge…");
+</script>

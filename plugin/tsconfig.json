@@ -1,0 +1,18 @@
+{
+  "compilerOptions": {
+    "target": "ES2017",
+    "lib": ["ES2017", "DOM"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "strict": true,
+    "noImplicitAny": true,
+    "noUnusedLocals": true,
+    "esModuleInterop": true,
+    "forceConsistentCasingInFileNames": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "typeRoots": ["../node_modules/@types", "../node_modules/@figma"],
+    "types": ["@figma/plugin-typings"]
+  },
+  "include": ["src/**/*.ts", "../src/palette.ts", "../src/protocol.ts"]
+}

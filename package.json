@@ -1,0 +1,67 @@
+{
+  "name": "figma-unlimited-mcp",
+  "version": "0.1.0",
+  "description": "MCP server that lets an AI agent read and edit FigJam boards through a local Figma plugin — no REST or Dev Mode quotas.",
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "figma",
+    "figjam",
+    "whiteboard",
+    "claude",
+    "cursor",
+    "ai-agent",
+    "figma-plugin"
+  ],
+  "homepage": "https://github.com/alexzai007/figma-unlimited-mcp#readme",
+  "bugs": {
+    "url": "https://github.com/alexzai007/figma-unlimited-mcp/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/alexzai007/figma-unlimited-mcp.git"
+  },
+  "license": "MIT",
+  "author": "alexzai007",
+  "type": "module",
+  "bin": {
+    "figma-unlimited-mcp": "dist/index.js"
+  },
+  "main": "./dist/index.js",
+  "exports": {
+    ".": "./dist/index.js"
+  },
+  "files": [
+    "dist",
+    "plugin/manifest.json",
+    "plugin/dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=18.17"
+  },
+  "scripts": {
+    "build": "npm run build:server && npm run build:plugin",
+    "build:server": "tsc -p tsconfig.json",
+    "build:plugin": "node scripts/build-plugin.mjs",
+    "clean": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true});require('node:fs').rmSync('plugin/dist',{recursive:true,force:true})\"",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p plugin/tsconfig.json --noEmit",
+    "test": "node --test tests/",
+    "verify": "npm run typecheck && npm run build && npm test",
+    "start": "node dist/index.js",
+    "prepublishOnly": "npm run clean && npm run build"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.12.0",
+    "ws": "^8.18.0",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "@figma/plugin-typings": "^1.109.0",
+    "@types/node": "^20.14.0",
+    "@types/ws": "^8.5.12",
+    "esbuild": "^0.24.0",
+    "typescript": "^5.6.0"
+  }
+}
