@@ -43,8 +43,6 @@ export interface BoardContext {
   pageId: string;
   /** Name of that page. */
   pageName: string;
-  /** Display name of the signed-in Figma user, when available. */
-  userName?: string;
 }
 
 /* -------------------------------------------------------------------------- */

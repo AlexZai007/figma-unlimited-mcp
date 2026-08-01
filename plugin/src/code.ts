@@ -396,13 +396,24 @@ function encodeBase64(bytes: Uint8Array): string {
 /* Context                                                                     */
 /* -------------------------------------------------------------------------- */
 
-function describeContext() {
-  let fileKey: string | undefined;
+/**
+ * Reads a Plugin API property that throws when the plugin lacks the permission
+ * to see it, rather than merely returning undefined.
+ */
+function optional<T>(read: () => T | undefined): T | undefined {
   try {
-    fileKey = (figma as unknown as { fileKey?: string }).fileKey;
+    return read();
   } catch {
-    fileKey = undefined;
+    return undefined;
   }
+}
+
+function describeContext() {
+  // Deliberately absent: figma.currentUser. Reading it requires
+  // `"permissions": ["currentuser"]` in the manifest, and Figma throws a hard
+  // plugin error without it. Nothing here needs to know who the user is, so we
+  // do not ask for access to their identity.
+  const fileKey = optional(() => (figma as unknown as { fileKey?: string }).fileKey);
 
   return {
     ...(fileKey ? { fileKey } : {}),
@@ -410,7 +421,6 @@ function describeContext() {
     editorType: figma.editorType,
     pageId: figma.currentPage.id,
     pageName: figma.currentPage.name,
-    ...(figma.currentUser ? { userName: figma.currentUser.name } : {}),
   };
 }
 
