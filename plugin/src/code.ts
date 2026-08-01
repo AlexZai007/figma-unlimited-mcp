@@ -24,7 +24,7 @@ const FLOW_GAP = 60;
 /** Distance kept from existing content when auto-placing. */
 const FLOW_MARGIN = 200;
 
-figma.showUI(__html__, { width: 360, height: 460, themeColors: true });
+figma.showUI(__html__, { width: 360, height: 560, themeColors: true });
 
 /* -------------------------------------------------------------------------- */
 /* Fonts                                                                       */
@@ -1170,10 +1170,11 @@ figma.ui.onmessage = async (message: Params) => {
     if (!handler) throw new Error(`Unknown command "${command}".`);
 
     const result = await handler(params ?? {});
-    figma.ui.postMessage({ type: "result", id, ok: true, result });
+    // `command` is echoed back purely so the panel can label the log row.
+    figma.ui.postMessage({ type: "result", id, command, ok: true, result });
   } catch (error) {
     const text = error instanceof Error ? error.message : String(error);
-    figma.ui.postMessage({ type: "result", id, ok: false, error: text });
+    figma.ui.postMessage({ type: "result", id, command, ok: false, error: text });
   }
 };
 

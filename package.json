@@ -1,7 +1,7 @@
 {
   "name": "figma-unlimited-mcp",
   "version": "0.1.0",
-  "description": "MCP server that lets an AI agent read and edit FigJam boards through a local Figma plugin — no REST or Dev Mode quotas.",
+  "description": "MCP server that lets an AI agent read and edit FigJam boards through a local Figma plugin \u2014 no REST or Dev Mode quotas.",
   "keywords": [
     "mcp",
     "model-context-protocol",
@@ -49,6 +49,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p plugin/tsconfig.json --noEmit",
     "test": "node --test tests/",
     "smoke": "node scripts/smoke-live.mjs",
+    "demo": "node scripts/demo.mjs",
     "verify": "npm run typecheck && npm run build && npm test",
     "start": "node dist/index.js",
     "prepublishOnly": "npm run clean && npm run build"
