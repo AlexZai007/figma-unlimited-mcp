@@ -82,6 +82,15 @@ export function registerCreateTools(server: McpServer, bridge: Bridge): void {
                 .default("ROUNDED_RECTANGLE")
                 .describe("Shape geometry."),
               color: colorSchema.optional(),
+              textColor: colorSchema
+                .optional()
+                .describe("Label colour. Defaults to near-black, which reads on any light fill."),
+              fontSize: z
+                .number()
+                .min(4)
+                .max(400)
+                .optional()
+                .describe("Label size in pixels. Figma's default of 14 is tiny on a large board."),
               width: z.number().min(1).default(200),
               height: z.number().min(1).default(120),
               parentId: parentSchema,
@@ -257,6 +266,12 @@ export function registerCreateTools(server: McpServer, bridge: Bridge): void {
               startCap: z.enum(STROKE_CAPS).default("NONE"),
               endCap: z.enum(STROKE_CAPS).default("ARROW_LINES"),
               color: colorSchema.optional().describe("Stroke colour."),
+              strokeWeight: z
+                .number()
+                .min(0)
+                .max(100)
+                .optional()
+                .describe("Line thickness in pixels. Figma's default is 2."),
             }),
           )
           .min(1)

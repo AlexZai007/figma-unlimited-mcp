@@ -413,8 +413,10 @@ interface NodeSummary {
   text?: string;
   fill?: string;
   shapeType?: string;
+  fontSize?: number;
   from?: string;
   to?: string;
+  strokeWeight?: number;
   language?: string;
   rows?: number;
   columns?: number;
@@ -445,6 +447,13 @@ function serialize(node: SceneNode, depth: number): NodeSummary {
   if (fill) summary.fill = fill;
 
   if (node.type === "SHAPE_WITH_TEXT") summary.shapeType = node.shapeType;
+
+  {
+    // Text size, wherever the node keeps it. Mixed runs report as a symbol.
+    const sized = node as unknown as { text?: { fontSize: unknown }; fontSize?: unknown };
+    const raw = sized.text ? sized.text.fontSize : sized.fontSize;
+    if (typeof raw === "number") summary.fontSize = raw;
+  }
   if (node.type === "CODE_BLOCK") summary.language = node.codeLanguage;
 
   if (node.type === "TABLE") {
@@ -457,6 +466,7 @@ function serialize(node: SceneNode, depth: number): NodeSummary {
     const end = node.connectorEnd;
     if ("endpointNodeId" in start) summary.from = start.endpointNodeId;
     if ("endpointNodeId" in end) summary.to = end.endpointNodeId;
+    if (typeof node.strokeWeight === "number") summary.strokeWeight = node.strokeWeight;
   }
 
   if (depth > 0 && "children" in node) {
@@ -772,6 +782,14 @@ const handlers: Record<string, Handler> = {
         await withFontRetry(() => {
           node.text.characters = item.text ?? "";
         });
+        // Figma defaults shape text to white, which vanishes on the light fills
+        // these shapes usually get. Default to near-black instead.
+        node.text.fills = [solidPaint(item.textColor ?? "#1E1E1E")];
+        if (typeof item.fontSize === "number") {
+          await withFontRetry(() => {
+            node.text.fontSize = item.fontSize;
+          });
+        }
       });
       created.push(serialize(shape, 0));
     }
@@ -902,6 +920,7 @@ const handlers: Record<string, Handler> = {
         startCap: item.startCap,
         endCap: item.endCap,
         color: item.color,
+        strokeWeight: item.strokeWeight,
       });
       created.push(serialize(connector, 0));
     }
@@ -967,6 +986,7 @@ const handlers: Record<string, Handler> = {
         await withFontRetry(() => {
           shape.text.characters = node.text ?? "";
         });
+        shape.text.fills = [solidPaint(node.textColor ?? "#1E1E1E")];
         scene = shape;
       }
 
@@ -987,6 +1007,7 @@ const handlers: Record<string, Handler> = {
         lineType: edge.lineType,
         endCap: edge.endCap,
         color: edge.color,
+        strokeWeight: edge.strokeWeight,
       });
       connectors += 1;
     }
@@ -1018,7 +1039,27 @@ const handlers: Record<string, Handler> = {
         if (!ok) throw new Error(`${scene.type} ${scene.id} has no text to set.`);
       }
       if (typeof item.color === "string") {
-        (scene as GeometryMixin).fills = [solidPaint(item.color)];
+        // A connector draws itself with its stroke; it has no meaningful fill.
+        if (scene.type === "CONNECTOR") scene.strokes = [solidPaint(item.color)];
+        else (scene as GeometryMixin).fills = [solidPaint(item.color)];
+      }
+      if (typeof item.textColor === "string") {
+        const holder = scene as unknown as { text?: { fills: Paint[] } };
+        if (!holder.text) throw new Error(`${scene.type} ${scene.id} has no text to colour.`);
+        holder.text.fills = [solidPaint(item.textColor)];
+      }
+      if (typeof item.fontSize === "number") {
+        const holder = scene as unknown as { text?: { fontSize: number }; fontSize?: number };
+        if (holder.text) await withFontRetry(() => { holder.text!.fontSize = item.fontSize; });
+        else if ("fontSize" in scene) await withFontRetry(() => { holder.fontSize = item.fontSize; });
+        else throw new Error(`${scene.type} ${scene.id} has no text to size.`);
+      }
+      if (typeof item.strokeWeight === "number") {
+        const strokable = scene as unknown as { strokeWeight?: number };
+        if (!("strokeWeight" in scene)) {
+          throw new Error(`${scene.type} ${scene.id} has no stroke to weight.`);
+        }
+        strokable.strokeWeight = item.strokeWeight;
       }
       if (typeof item.name === "string") scene.name = item.name;
       if (typeof item.locked === "boolean") scene.locked = item.locked;
@@ -1116,6 +1157,7 @@ async function buildConnector(options: {
   startCap?: string;
   endCap?: string;
   color?: string;
+  strokeWeight?: number;
 }): Promise<ConnectorNode> {
   const connector = figma.createConnector();
 
@@ -1126,6 +1168,7 @@ async function buildConnector(options: {
   connector.connectorEndStrokeCap = (options.endCap ?? "ARROW_LINES") as ConnectorStrokeCap;
 
   if (options.color) connector.strokes = [solidPaint(options.color)];
+  if (typeof options.strokeWeight === "number") connector.strokeWeight = options.strokeWeight;
   if (options.label) {
     const label = options.label;
     await withFontRetry(() => {

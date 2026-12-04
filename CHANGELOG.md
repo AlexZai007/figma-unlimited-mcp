@@ -4,6 +4,21 @@ All notable changes to this project are documented here.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.0]
+
+### Added
+
+- `textColor` on `create_shapes`, `create_diagram` nodes and `update_nodes` — the colour of the label inside a shape or sticky.
+- `fontSize` on `create_shapes` and `update_nodes`, for shapes, stickies and text nodes. Figma's default of 14 is unreadable on a large board.
+- `strokeWeight` on `create_connectors`, `create_diagram` edges and `update_nodes`. Figma's default is 2 px.
+- `get_node` / `list_nodes` report `fontSize`, and `strokeWeight` on connectors, so an agent can read a reference node and match its styling instead of guessing.
+
+### Fixed
+
+- Shapes created by the server came out with white label text, which vanished on the light fills they usually get. Labels now default to near-black `#1E1E1E`.
+- `update_nodes` with `color` set `fills` on connectors, which draw with their stroke — so the arrow colour never changed. On a `CONNECTOR`, `color` now sets `strokes`.
+- `npm test` passed a directory to `node --test`, which Node 22+ rejects. It now uses the runner's default discovery.
+
 ## [0.1.1]
 
 ### Fixed

@@ -144,10 +144,14 @@ export interface NodeSummary {
   fill?: string;
   /** `SHAPE_WITH_TEXT` only. */
   shapeType?: string;
+  /** Text size in pixels, when the node carries text at a single size. */
+  fontSize?: number;
   /** `CONNECTOR` only — id of the node the connector starts at. */
   from?: string;
   /** `CONNECTOR` only — id of the node the connector ends at. */
   to?: string;
+  /** `CONNECTOR` only — line thickness in pixels. */
+  strokeWeight?: number;
   /** `CODE_BLOCK` only. */
   language?: string;
   /** `TABLE` only. */

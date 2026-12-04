@@ -1,0 +1,19 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.AlexZai007/figma-unlimited-mcp",
+  "title": "Figma Unlimited (FigJam)",
+  "description": "Read and edit FigJam boards through a local Figma plugin, with no REST or Dev Mode quotas.",
+  "repository": {
+    "url": "https://github.com/AlexZai007/figma-unlimited-mcp",
+    "source": "github"
+  },
+  "version": "0.2.0",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "figma-unlimited-mcp",
+      "version": "0.2.0",
+      "transport": { "type": "stdio" }
+    }
+  ]
+}

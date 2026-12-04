@@ -113,6 +113,9 @@ export function registerDiagramTools(server: McpServer, bridge: Bridge): void {
                 .optional()
                 .describe('Shape geometry. Ignored when style is "stickies".'),
               color: colorSchema.optional(),
+              textColor: colorSchema
+                .optional()
+                .describe("Label colour. Defaults to near-black, which reads on any light fill."),
               width: z.number().min(1).optional(),
               height: z.number().min(1).optional(),
             }),
@@ -128,6 +131,12 @@ export function registerDiagramTools(server: McpServer, bridge: Bridge): void {
               lineType: z.enum(["ELBOWED", "STRAIGHT"]).default("ELBOWED"),
               endCap: z.enum(STROKE_CAPS).default("ARROW_LINES"),
               color: colorSchema.optional(),
+              strokeWeight: z
+                .number()
+                .min(0)
+                .max(100)
+                .optional()
+                .describe("Line thickness in pixels. Figma's default is 2."),
             }),
           )
           .default([])
@@ -274,6 +283,7 @@ interface DiagramArgs {
     text?: string;
     shapeType?: string;
     color?: string;
+    textColor?: string;
     width?: number;
     height?: number;
   }>;
@@ -284,6 +294,7 @@ interface DiagramArgs {
     lineType?: string;
     endCap?: string;
     color?: string;
+    strokeWeight?: number;
   }>;
   style: "shapes" | "stickies";
   direction: "right" | "down" | "left" | "up";

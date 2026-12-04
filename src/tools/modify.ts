@@ -21,15 +21,42 @@ export function registerModifyTools(server: McpServer, bridge: Bridge): void {
     {
       title: "Update existing nodes",
       description:
-        "Change text, colour, name or lock state on nodes that already exist. " +
-        "Only the fields you pass are touched; everything else is left alone.",
+        "Change text, colour, stroke weight, name or lock state on nodes that " +
+        "already exist. Only the fields you pass are touched; everything else " +
+        "is left alone.",
       inputSchema: {
         items: z
           .array(
             z.object({
               nodeId: nodeIdSchema,
               text: z.string().optional().describe("Replacement text, for nodes that carry text."),
-              color: colorSchema.optional().describe("New fill colour."),
+              color: colorSchema
+                .optional()
+                .describe("New fill colour — or stroke colour, on a connector."),
+              textColor: colorSchema
+                .optional()
+                .describe(
+                  "Colour of the text inside a shape or sticky. Figma's own default is " +
+                    "white, which disappears on light fills.",
+                ),
+              fontSize: z
+                .number()
+                .min(4)
+                .max(400)
+                .optional()
+                .describe(
+                  "Text size in pixels, for shapes, stickies and text nodes. Figma's " +
+                    "default of 14 is unreadably small on a large board.",
+                ),
+              strokeWeight: z
+                .number()
+                .min(0)
+                .max(100)
+                .optional()
+                .describe(
+                  "Line thickness in pixels, for connectors and other stroked nodes. " +
+                    "FigJam connectors default to 2; 6-10 reads clearly on a zoomed-out board.",
+                ),
               name: z.string().optional().describe("Layer name in the Figma panel."),
               locked: z.boolean().optional(),
             }),
