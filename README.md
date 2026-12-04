@@ -7,6 +7,7 @@
   <a href="https://nodejs.org"><img src="https://img.shields.io/badge/node-%E2%89%A518.17-111827" alt="Node 18.17+"></a>
   <a href="https://modelcontextprotocol.io"><img src="https://img.shields.io/badge/MCP-19%20tools-111827" alt="19 MCP tools"></a>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-111827" alt="MIT"></a>
+  <a href="https://glama.ai/mcp/servers/AlexZai007/figma-unlimited-mcp"><img src="https://glama.ai/mcp/servers/AlexZai007/figma-unlimited-mcp/badges/score.svg" alt="Glama score" height="20"></a>
 </p>
 
 <p align="center">
